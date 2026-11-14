@@ -18,7 +18,7 @@ try {
     Pop-Location
 }
 $out = Join-Path $env:CARGO_TARGET_DIR 'release'
-foreach ($exe in 'skypirates-patcher.exe', 'sky-pirates-kit-patcher.exe') {
+foreach ($exe in 'sky-pirates-kit-patcher-cli.exe', 'sky-pirates-kit-patcher.exe') {
     $text = [System.Text.Encoding]::Latin1.GetString([System.IO.File]::ReadAllBytes((Join-Path $out $exe)))
     foreach ($folder in $env:USERPROFILE, $root) {
         if ($text.IndexOf($folder, [System.StringComparison]::OrdinalIgnoreCase) -ge 0) {

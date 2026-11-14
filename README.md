@@ -7,7 +7,7 @@ app uses Tauri.
 | Program | What it is |
 |---|---|
 | `sky-pirates-kit-patcher` | Window app: choose your `.iso`, see what it is, write a patched copy. |
-| `skypirates-patcher` | Command line: `--list`, `<disc.iso>` (identify), `<disc.iso> --patch [output.iso]`. |
+| `sky-pirates-kit-patcher-cli` | Command line: `--list`, `<disc.iso>` (identify), `<disc.iso> --patch [output.iso]`. |
 
 ## Download
 
@@ -53,7 +53,7 @@ Needs Rust (stable). The window app also needs the
 (WebView2 on Windows, WebKitGTK on Linux; nothing extra on macOS).
 
 ```
-cargo build --release -p spk-patcher-cli    # target/release/skypirates-patcher
+cargo build --release -p spk-patcher-cli    # target/release/sky-pirates-kit-patcher-cli
 cargo build --release -p spk-patcher-gui    # target/release/sky-pirates-kit-patcher
 ```
 

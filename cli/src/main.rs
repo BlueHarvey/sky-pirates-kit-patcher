@@ -1,9 +1,9 @@
-//! skypirates-patcher: install the Sky Pirates Kit into a copy of your own
-//! FFXII disc image.
+//! sky-pirates-kit-patcher-cli: install the Sky Pirates Kit into a copy of
+//! your own FFXII disc image.
 //!
-//!   skypirates-patcher --list
-//!   skypirates-patcher <disc.iso>               (identify only)
-//!   skypirates-patcher <disc.iso> [output.iso]  (patch a copy)
+//!   sky-pirates-kit-patcher-cli --list
+//!   sky-pirates-kit-patcher-cli <disc.iso>                       (identify only)
+//!   sky-pirates-kit-patcher-cli <disc.iso> --patch [output.iso]  (patch a copy)
 
 use spk_core::{bundles, hex, inspect, patch, suggested_output, DiscState};
 use std::io::Write;
@@ -14,8 +14,8 @@ use std::time::Instant;
 fn usage() {
     eprintln!(
         "Sky Pirates Kit patcher {}\n\n\
-         usage:\n  skypirates-patcher --list\n  skypirates-patcher <disc.iso>              identify the disc\n  \
-         skypirates-patcher <disc.iso> --patch [output.iso]   write a patched copy\n\n\
+         usage:\n  sky-pirates-kit-patcher-cli --list\n  sky-pirates-kit-patcher-cli <disc.iso>                        identify the disc\n  \
+         sky-pirates-kit-patcher-cli <disc.iso> --patch [output.iso]   write a patched copy\n\n\
          Your original image is never modified.",
         env!("CARGO_PKG_VERSION")
     );

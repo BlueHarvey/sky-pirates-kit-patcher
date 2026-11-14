@@ -6,7 +6,7 @@ license.workspace = true
 description = "Command-line Sky Pirates Kit patcher"
 
 [[bin]]
-name = "skypirates-patcher"
+name = "sky-pirates-kit-patcher-cli"
 path = "src/main.rs"
 
 [dependencies]
