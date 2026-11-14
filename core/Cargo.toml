@@ -1,0 +1,9 @@
+[package]
+name = "spk-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Sky Pirates Kit disc patcher: ISO9660 boot ELF lookup, bundle format, patch and verify"
+
+[dependencies]
+sha2 = "0.10"

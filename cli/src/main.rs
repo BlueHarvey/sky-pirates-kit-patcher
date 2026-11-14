@@ -1,0 +1,122 @@
+//! skypirates-patcher: install the Sky Pirates Kit into a copy of your own
+//! FFXII disc image.
+//!
+//!   skypirates-patcher --list
+//!   skypirates-patcher <disc.iso>               (identify only)
+//!   skypirates-patcher <disc.iso> [output.iso]  (patch a copy)
+
+use spk_core::{bundles, hex, inspect, patch, suggested_output, DiscState};
+use std::io::Write;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::Instant;
+
+fn usage() {
+    eprintln!(
+        "Sky Pirates Kit patcher {}\n\n\
+         usage:\n  skypirates-patcher --list\n  skypirates-patcher <disc.iso>              identify the disc\n  \
+         skypirates-patcher <disc.iso> --patch [output.iso]   write a patched copy\n\n\
+         Your original image is never modified.",
+        env!("CARGO_PKG_VERSION")
+    );
+}
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.is_empty() || args.iter().any(|a| a == "-h" || a == "--help") {
+        usage();
+        return ExitCode::from(2);
+    }
+    if args[0] == "--list" {
+        match bundles() {
+            Ok(list) => {
+                for b in list {
+                    println!(
+                        "Sky Pirates Kit v{:<3} {:<12} {}  ({} kit bytes)",
+                        b.kit_version,
+                        b.serial,
+                        b.name,
+                        b.changed_bytes()
+                    );
+                }
+                return ExitCode::SUCCESS;
+            }
+            Err(e) => {
+                eprintln!("error: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    let input = PathBuf::from(&args[0]);
+    let disc = match inspect(&input) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    match &disc.state {
+        DiscState::Supported(b) => println!(
+            "{}: {} — supported, Sky Pirates Kit v{} available",
+            disc.boot.name, b.name, b.kit_version
+        ),
+        DiscState::AlreadyPatched(b) => {
+            println!("{}: {} — already has Sky Pirates Kit v{}", disc.boot.name, b.name, b.kit_version)
+        }
+        DiscState::Unknown => println!(
+            "{}: unknown disc (boot ELF SHA-256 {})",
+            disc.boot.name,
+            hex(&disc.elf_sha)
+        ),
+    }
+    let Some(flag) = args.get(1) else {
+        return ExitCode::SUCCESS;
+    };
+    if flag != "--patch" {
+        usage();
+        return ExitCode::from(2);
+    }
+    let DiscState::Supported(bundle) = &disc.state else {
+        eprintln!("nothing to do");
+        return ExitCode::FAILURE;
+    };
+    let output = args
+        .get(2)
+        .map(PathBuf::from)
+        .unwrap_or_else(|| suggested_output(&input, bundle));
+    println!("writing {}", output.display());
+    let start = Instant::now();
+    let mut last = 0u64;
+    let result = patch(&input, &output, |done, total| {
+        let pct = if total == 0 { 100 } else { done * 100 / total };
+        if pct != last || done == total {
+            last = pct;
+            print!("\r  copying {pct:3}%");
+            let _ = std::io::stdout().flush();
+        }
+    });
+    println!();
+    match result {
+        Ok(r) => {
+            println!(
+                "done in {:.0} s: Sky Pirates Kit v{} installed and verified ({} kit bytes).",
+                start.elapsed().as_secs_f64(),
+                r.bundle.kit_version,
+                r.bundle.changed_bytes()
+            );
+            if r.identical_to_tested {
+                println!("The output is byte-identical to the release image that was tested.");
+            } else {
+                println!(
+                    "The boot program matches the tested release; your image differs from the reference \
+                     dump elsewhere, which is fine."
+                );
+            }
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

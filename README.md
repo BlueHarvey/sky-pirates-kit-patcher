@@ -1,0 +1,70 @@
+# Sky Pirates Kit Patcher
+
+Installs the Sky Pirates Kit into a **copy** of your own Final Fantasy XII PS2
+disc image. The original file is never changed. Written in Rust; the window
+app uses Tauri.
+
+| Program | What it is |
+|---|---|
+| `sky-pirates-kit-patcher` | Window app: choose your `.iso`, see what it is, write a patched copy. |
+| `skypirates-patcher` | Command line: `--list`, `<disc.iso>` (identify), `<disc.iso> --patch [output.iso]`. |
+
+## How it works
+
+1. Reads the ISO9660 root directory, finds `SYSTEM.CNF`, and takes the boot
+   program named on its `BOOT2` line (e.g. `SLUS_209.63`).
+2. Hashes that boot program (SHA-256) and looks for an embedded **bundle**
+   made for exactly that original. Already-patched discs and unknown discs
+   are recognised and refused.
+3. Copies the image, writes the bundle's byte runs into the boot program's
+   extent, re-reads it and checks its SHA-256 against the tested release. If
+   anything fails, the half-written output is deleted.
+
+A bundle (`bundles/*.spkb`, format in `tools/make_bundle.py`) contains only
+the bytes the kit changes in the boot program: its payload, its program
+header, its hook jumps and heap-start instructions. A run bridges a short
+unchanged gap only where the original bytes are zero, and `make_bundle.py`
+refuses to write a bundle that would carry any non-zero byte of the original.
+It contains no game data, so the patcher can be shared; everyone supplies
+their own disc. This repository holds no disc images or game files either.
+
+## Supported discs
+
+| Edition | Boot file | Kit |
+|---|---|---|
+| USA, v1.00, NTSC | SLUS_209.63 | v19 |
+| Germany, v1.00, PAL | SLES_543.56 | v19 |
+| Japan / Korea, v1.03, NTSC | SLPM_663.20 | v19 |
+| International Zodiac Job System, v1.00, NTSC | SLPM_667.50 | v19 |
+
+Other discs (other regions, the USA demo) are reported as unknown.
+
+## Building
+
+Needs Rust (stable). The window app also needs the
+[Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) of your system
+(WebView2 on Windows, WebKitGTK on Linux; nothing extra on macOS).
+
+```
+cargo build --release -p spk-patcher-cli    # target/release/skypirates-patcher
+cargo build --release -p spk-patcher-gui    # target/release/sky-pirates-kit-patcher
+```
+
+Each operating system builds its own programs (a Windows PC cannot build the
+macOS app). For installers instead of plain programs, use the Tauri CLI in
+`gui/` (`cargo tauri build`).
+
+## Adding a release or an edition
+
+1. Build and test the kit ISO for that edition with the kit's own build
+   (`source/build.ps1 -Edition <id>` in the kit tree; the kit source is not
+   part of this repository).
+2. `python tools/make_bundle.py <original.iso> <kit.iso> bundles/<id>-v<N>.spkb --kit-version N --name "<edition name>"`
+3. Rebuild the patcher; the bundle is embedded automatically. Remove older
+   bundles of the same edition unless you want to keep offering them.
+
+Verified (v19): from the original images the patcher writes images
+byte-identical to the tested releases (USA SHA-256 `1c1a4bf4…`, Germany
+`0196df01…`, Japan/Korea `fe5bae9d…`, IZJS `fd3708a1…`), in under a minute
+each on an SSD. Rechecked after the bundles were regenerated with the
+zero-gap rule (same output, 7 fewer carried bytes per bundle).

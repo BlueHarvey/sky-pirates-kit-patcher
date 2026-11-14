@@ -1,0 +1,13 @@
+[package]
+name = "spk-patcher-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Command-line Sky Pirates Kit patcher"
+
+[[bin]]
+name = "skypirates-patcher"
+path = "src/main.rs"
+
+[dependencies]
+spk-core = { path = "../core" }

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sky Pirates Kit Patcher</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Sky Pirates Kit Patcher</h1>
+      <p class="sub">Installs the practice menu into a copy of your own Final Fantasy XII disc image.
+        Your original file is never changed.</p>
+    </header>
+
+    <section class="card">
+      <h2><span class="step">1</span> Your disc image</h2>
+      <div class="row">
+        <div class="path" id="input-path">No file chosen</div>
+        <button id="choose-input">Choose .iso…</button>
+      </div>
+      <div class="status" id="disc-status" hidden>
+        <span class="badge" id="badge"></span>
+        <span id="disc-text"></span>
+      </div>
+    </section>
+
+    <section class="card" id="output-card">
+      <h2><span class="step">2</span> Save the patched copy as</h2>
+      <div class="row">
+        <div class="path" id="output-path">—</div>
+        <button id="choose-output" disabled>Change…</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <button class="primary" id="install" disabled>Install Sky Pirates Kit</button>
+      <div class="progress" id="progress" hidden><div class="bar" id="bar"></div></div>
+      <p class="message" id="message"></p>
+    </section>
+
+    <footer>
+      <details>
+        <summary>Supported discs</summary>
+        <ul id="editions"></ul>
+      </details>
+      <p>The menu opens in game with L1 + L2 + R1 + D-pad Right.</p>
+    </footer>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
