@@ -9,6 +9,13 @@ app uses Tauri.
 | `sky-pirates-kit-patcher` | Window app: choose your `.iso`, see what it is, write a patched copy. |
 | `skypirates-patcher` | Command line: `--list`, `<disc.iso>` (identify), `<disc.iso> --patch [output.iso]`. |
 
+## Download
+
+Windows programs are attached to each GitHub release. Patcher v0.5 installs
+Sky Pirates Kit v19 on the four supported discs below. The window app uses
+the Microsoft Edge WebView2 runtime, which Windows 10 and 11 already include.
+The patcher version (0.5) and the kit version (v19) are numbered separately.
+
 ## How it works
 
 1. Reads the ISO9660 root directory, finds `SYSTEM.CNF`, and takes the boot
@@ -49,6 +56,10 @@ Needs Rust (stable). The window app also needs the
 cargo build --release -p spk-patcher-cli    # target/release/skypirates-patcher
 cargo build --release -p spk-patcher-gui    # target/release/sky-pirates-kit-patcher
 ```
+
+For the Windows release downloads, `pwsh tools/build-release.ps1` builds both
+programs into `target/dist/release` with the builder's folder paths remapped
+out of the binaries, and checks that none remain.
 
 Each operating system builds its own programs (a Windows PC cannot build the
 macOS app). For installers instead of plain programs, use the Tauri CLI in
