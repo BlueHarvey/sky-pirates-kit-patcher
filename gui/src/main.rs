@@ -2,7 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::Serialize;
-use spk_core::{bundles, hex, inspect, patch, suggested_output, DiscState};
+use spk_core::{current_bundles, hex, inspect, patch, suggested_output, DiscState};
 use std::path::PathBuf;
 use tauri::ipc::Channel;
 
@@ -39,7 +39,7 @@ struct Done {
 
 #[tauri::command]
 fn editions() -> Result<Vec<Edition>, String> {
-    Ok(bundles()
+    Ok(current_bundles()
         .map_err(|e| e.to_string())?
         .into_iter()
         .map(|b| Edition { kit_version: b.kit_version, serial: b.serial, name: b.name })

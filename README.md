@@ -11,10 +11,11 @@ app uses Tauri.
 
 ## Download
 
-Windows programs are attached to each GitHub release. Patcher v0.5 installs
-Sky Pirates Kit v19 on the four supported discs below. The window app uses
-the Microsoft Edge WebView2 runtime, which Windows 10 and 11 already include.
-The patcher version (0.5) and the kit version (v19) are numbered separately.
+Windows programs are attached to each GitHub release. Patcher v0.6 installs
+Sky Pirates Kit v20 on the IZJS disc and v19 on the other three supported
+discs below. The window app uses the Microsoft Edge WebView2 runtime, which
+Windows 10 and 11 already include. The patcher version (0.6) and the kit
+versions (v19, v20) are numbered separately.
 
 ## How it works
 
@@ -42,9 +43,12 @@ their own disc. This repository holds no disc images or game files either.
 | USA, v1.00, NTSC | SLUS_209.63 | v19 |
 | Germany, v1.00, PAL | SLES_543.56 | v19 |
 | Japan / Korea, v1.03, NTSC | SLPM_663.20 | v19 |
-| International Zodiac Job System, v1.00, NTSC | SLPM_667.50 | v19 |
+| International Zodiac Job System, v1.00, NTSC | SLPM_667.50 | v20 |
 
-Other discs (other regions, the USA demo) are reported as unknown.
+Kit v20 adds RESET JOB on the IZJS disc only; the other discs have nothing
+new, so they stay on v19. Other discs (other regions, the USA demo) are
+reported as unknown. An image that already has a kit, including an IZJS
+image with v19, is recognised and refused: patch your original image.
 
 ## Building
 
@@ -71,11 +75,12 @@ macOS app). For installers instead of plain programs, use the Tauri CLI in
    (`source/build.ps1 -Edition <id>` in the kit tree; the kit source is not
    part of this repository).
 2. `python tools/make_bundle.py <original.iso> <kit.iso> bundles/<id>-v<N>.spkb --kit-version N --name "<edition name>"`
-3. Rebuild the patcher; the bundle is embedded automatically. Remove older
-   bundles of the same edition unless you want to keep offering them.
+3. Rebuild the patcher; the bundle is embedded automatically. The patcher
+   installs and lists only the newest bundle of each disc; older bundles can
+   stay so that images patched with them are recognised.
 
-Verified (v19): from the original images the patcher writes images
-byte-identical to the tested releases (USA SHA-256 `1c1a4bf4…`, Germany
-`0196df01…`, Japan/Korea `fe5bae9d…`, IZJS `fd3708a1…`), in under a minute
-each on an SSD. Rechecked after the bundles were regenerated with the
-zero-gap rule (same output, 7 fewer carried bytes per bundle).
+Verified (patcher 0.6): from the original images the patcher writes images
+byte-identical to the tested releases (USA v19 SHA-256 `1c1a4bf4…`, Germany
+v19 `0196df01…`, Japan/Korea v19 `fe5bae9d…`, IZJS v20 `39bc9adb…`), in
+under a minute each on an SSD, and refuses images that already carry a kit
+(IZJS v19 and v20 included) by name.

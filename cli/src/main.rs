@@ -5,7 +5,7 @@
 //!   sky-pirates-kit-patcher-cli <disc.iso>                       (identify only)
 //!   sky-pirates-kit-patcher-cli <disc.iso> --patch [output.iso]  (patch a copy)
 
-use spk_core::{bundles, hex, inspect, patch, suggested_output, DiscState};
+use spk_core::{current_bundles, hex, inspect, patch, suggested_output, DiscState};
 use std::io::Write;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -28,7 +28,7 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     if args[0] == "--list" {
-        match bundles() {
+        match current_bundles() {
             Ok(list) => {
                 for b in list {
                     println!(

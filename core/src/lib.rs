@@ -159,6 +159,20 @@ pub fn bundles() -> Result<Vec<Bundle>> {
     Ok(v)
 }
 
+/// What the patcher installs: the newest bundle of each supported disc, by
+/// boot file name. Older bundles stay built in so that images already
+/// patched with them are recognised and refused by name.
+pub fn current_bundles() -> Result<Vec<Bundle>> {
+    let mut v: Vec<Bundle> = Vec::new();
+    for b in bundles()? {
+        if !v.iter().any(|c| c.original_elf_sha == b.original_elf_sha) {
+            v.push(b);
+        }
+    }
+    v.sort_by(|a, b| a.serial.cmp(&b.serial));
+    Ok(v)
+}
+
 fn read_at(f: &mut File, offset: u64, len: usize) -> Result<Vec<u8>> {
     f.seek(SeekFrom::Start(offset))?;
     let mut buf = vec![0u8; len];
