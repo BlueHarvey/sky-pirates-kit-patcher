@@ -11,10 +11,10 @@ app uses Tauri.
 
 ## Download
 
-Windows programs are attached to each GitHub release. Patcher v0.7 installs
-Sky Pirates Kit v22 on all four supported discs below. The window app uses
+Windows programs are attached to each GitHub release. Patcher v0.8 installs
+Sky Pirates Kit v23 on all four supported discs below. The window app uses
 the Microsoft Edge WebView2 runtime, which Windows 10 and 11 already include.
-The patcher version (0.7) and the kit version (v22) are numbered separately.
+The patcher version (0.8) and the kit version (v23) are numbered separately.
 
 ## How it works
 
@@ -39,15 +39,15 @@ their own disc. This repository holds no disc images or game files either.
 
 | Edition | Boot file | Kit |
 |---|---|---|
-| USA, v1.00, NTSC | SLUS_209.63 | v22 |
-| Germany, v1.00, PAL | SLES_543.56 | v22 |
-| Japan / Korea, v1.03, NTSC | SLPM_663.20 | v22 |
-| International Zodiac Job System, v1.00, NTSC | SLPM_667.50 | v22 |
+| USA, v1.00, NTSC | SLUS_209.63 | v23 |
+| Germany, v1.00, PAL | SLES_543.56 | v23 |
+| Japan / Korea, v1.03, NTSC | SLPM_663.20 | v23 |
+| International Zodiac Job System, v1.00, NTSC | SLPM_667.50 | v23 |
 
-Kit v22 adds CHEST CONTENTS TRACK on every disc; RESET JOB (v20, v21) is
-IZJS only. Other discs (other regions, the USA demo) are reported as
-unknown. An image that already has a kit (v19, v20 or v22) is recognised
-and refused: patch your original image.
+Kit v23 adds the RNG overlay to CHEST CONTENTS TRACK (v22) on every disc;
+RESET JOB (v20, v21) is IZJS only. Other discs (other regions, the USA
+demo) are reported as unknown. An image that already has a kit (v19, v20,
+v22 or v23) is recognised and refused: patch your original image.
 
 ## Building
 
@@ -78,8 +78,8 @@ macOS app). For installers instead of plain programs, use the Tauri CLI in
    installs and lists only the newest bundle of each disc; older bundles can
    stay so that images patched with them are recognised.
 
-Verified (patcher 0.7): from the original images the patcher writes images
-byte-identical to the tested v22 releases (USA SHA-256 `c043d32b…`, Germany
-`84fdb3ef…`, Japan/Korea `9254a362…`, IZJS `1aa17574…`), in under a minute
-each on an SSD, and refuses images that already carry a kit (v19, v20, v22)
-by name.
+Verified (patcher 0.8): from the original images the patcher writes images
+byte-identical to the tested v23 releases (USA SHA-256 `e018bb53…`, Germany
+`b5e5fd96…`, Japan/Korea `a685ae7c…`, IZJS `415759e4…`), in under a minute
+each on an SSD, and refuses images that already carry a kit (v19, v20, v22,
+v23) by name.
