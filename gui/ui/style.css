@@ -33,6 +33,9 @@
 
 * { box-sizing: border-box; }
 
+/* .status and .row set display, which would otherwise show hidden elements. */
+[hidden] { display: none !important; }
+
 body {
   margin: 0;
   background: var(--bg);
@@ -53,7 +56,22 @@ h1 {
   letter-spacing: 0.2px;
 }
 
-.sub { margin: 0 0 16px; color: var(--muted); }
+.sub { margin: 0 0 14px; color: var(--muted); }
+
+.tabs { display: flex; gap: 6px; margin-bottom: 10px; border-bottom: 1px solid var(--line); }
+
+.tab {
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--muted);
+  margin-bottom: -1px;
+}
+
+.tab.active { background: var(--card); border-color: var(--line); color: var(--text); font-weight: 600; }
+
+.note { margin: 0 0 10px; color: var(--muted); font-size: 13px; }
 
 .card {
   background: var(--card);
@@ -113,6 +131,7 @@ button {
 button:disabled { opacity: 0.45; cursor: default; }
 
 button.primary {
+  flex: 1;
   width: 100%;
   padding: 11px;
   border: none;
@@ -152,3 +171,12 @@ button.primary {
 footer { color: var(--muted); font-size: 13px; padding: 4px 2px; }
 footer ul { margin: 6px 0 0; padding-left: 18px; }
 summary { cursor: pointer; }
+
+button.primary.quiet {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 11px 18px;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
+}

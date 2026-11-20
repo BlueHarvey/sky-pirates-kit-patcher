@@ -2,6 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use serde::Serialize;
+use spk_core::steam::{self, GameState};
 use spk_core::{current_bundles, hex, inspect, patch, suggested_output, DiscState};
 use std::path::PathBuf;
 use tauri::ipc::Channel;
@@ -97,10 +98,107 @@ async fn install(input: String, output: String, on_progress: Channel<Progress>) 
     .map_err(|e| e.to_string())?
 }
 
+#[derive(Serialize)]
+struct SteamView {
+    /// The x64 folder.
+    folder: String,
+    program_sha: String,
+    /// "supported" or "unknown".
+    state: &'static str,
+    name: String,
+    build: String,
+    kit_version: u16,
+    /// Kit version in the install record; 0 when the kit is not installed.
+    installed: u16,
+}
+
+/// The newest PC bundle, for the list of supported games: None when the kit
+/// knows no build of the Steam game yet.
+#[tauri::command]
+fn steam_edition() -> Result<Option<Edition>, String> {
+    Ok(steam::pc_bundles().map_err(|e| e.to_string())?.into_iter().next().map(|b| Edition {
+        kit_version: b.kit_version,
+        serial: format!("{} build(s)", b.builds.len()),
+        name: b.name,
+    }))
+}
+
+/// Game folders Steam on this PC knows.
+#[tauri::command]
+async fn steam_find() -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        steam::find_games().into_iter().map(|p| p.to_string_lossy().to_string()).collect()
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+async fn steam_identify(path: String) -> Result<SteamView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let game = steam::inspect(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
+        let (state, name, build, kit_version) = match &game.state {
+            GameState::Supported(b, l) => ("supported", b.name.clone(), l.clone(), b.kit_version),
+            GameState::Unknown => ("unknown", String::new(), String::new(), 0),
+        };
+        Ok(SteamView {
+            folder: game.folder.to_string_lossy().to_string(),
+            program_sha: hex(&game.program_sha),
+            state,
+            name,
+            build,
+            kit_version,
+            installed: game.installed.map_or(0, |i| i.kit_version),
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn steam_install(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let r = steam::install(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
+        Ok(format!(
+            "Done: Sky Pirates Kit v{} installed and verified ({} files added). Start the game from Steam as usual.",
+            r.kit_version,
+            r.files.len()
+        ))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn steam_uninstall(path: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let r = steam::uninstall(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
+        let mut m = format!("Done: Sky Pirates Kit v{} uninstalled ({} files removed).", r.kit_version, r.removed.len());
+        if !r.kept.is_empty() {
+            m.push_str(&format!(
+                " Kept, because they changed since the install: {}.",
+                r.kept.iter().map(|f| f.replace('/', "\\")).collect::<Vec<_>>().join(", ")
+            ));
+        }
+        Ok(m)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![editions, identify, install])
+        .invoke_handler(tauri::generate_handler![
+            editions,
+            identify,
+            install,
+            steam_edition,
+            steam_find,
+            steam_identify,
+            steam_install,
+            steam_uninstall
+        ])
         .run(tauri::generate_context!())
         .expect("error while running the Sky Pirates Kit patcher");
 }

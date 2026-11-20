@@ -16,6 +16,8 @@ mod embedded {
     include!(concat!(env!("OUT_DIR"), "/bundles.rs"));
 }
 
+pub mod steam;
+
 const SECTOR: u64 = 2048;
 const COPY_CHUNK: usize = 8 << 20;
 
