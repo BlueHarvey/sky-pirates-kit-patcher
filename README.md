@@ -12,14 +12,19 @@ uninstall removes exactly those). Written in Rust; the window app uses Tauri.
 
 ## Download
 
-Windows programs are attached to each GitHub release. Patcher v0.11 installs
+Windows programs are attached to each GitHub release. Patcher v0.12 installs
 Sky Pirates Kit v24 on all four supported discs below and on the Steam version
 (FFXII_TZA.exe 1.0.4.0). The window app uses the Microsoft Edge WebView2
-runtime, which Windows 10 and 11 already include. The patcher version (0.11)
+runtime, which Windows 10 and 11 already include. The patcher version (0.12)
 and the kit version (v24) are numbered separately. The regular window app
 and command-line program both include the larger PS2 chest panel.
 
-## New in v0.11: Omega warp preserves fight state
+## New in v0.12: simpler tab instructions
+
+The PS2 tab uses the shorter ISO-copy instruction and installation completion
+message. The extra Omega/update paragraph has been removed from the Steam tab.
+
+## Since v0.11: Omega warp preserves fight state
 
 **WARP TO → OMEGA MARK XII** now only requests the same area and entrance.
 It no longer writes Omega's fight-state flag. **REMATCH** retains its existing

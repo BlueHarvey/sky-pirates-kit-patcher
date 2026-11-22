@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Sky Pirates Kit Patcher",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "identifier": "local.skypirateskit.patcher",
   "build": {
     "frontendDist": "ui"
@@ -10,7 +10,7 @@
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Sky Pirates Kit Patcher v0.11",
+        "title": "Sky Pirates Kit Patcher v0.12",
         "width": 640,
         "height": 680,
         "minWidth": 520,

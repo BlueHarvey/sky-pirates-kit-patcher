@@ -92,13 +92,9 @@ async function install() {
     $("bar").style.width = pct.toFixed(1) + "%";
   };
   try {
-    const r = await invoke("install", { input, output, onProgress: progress });
+    await invoke("install", { input, output, onProgress: progress });
     $("bar").style.width = "100%";
-    setMessage(
-      `Done: Sky Pirates Kit v${r.kit_version}` +
-        (r.panel_1_5x ? " with the 1.5× chest panel and Omega warp fix" : "") + " installed and verified.",
-      "ok"
-    );
+    setMessage("Done: Sky Pirates Kit was installed successfully.", "ok");
   } catch (e) {
     setMessage(String(e), "bad");
   }

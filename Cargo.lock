@@ -2979,21 +2979,21 @@ dependencies = [
 
 [[package]]
 name = "spk-core"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "sha2",
 ]
 
 [[package]]
 name = "spk-patcher-cli"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "spk-core",
 ]
 
 [[package]]
 name = "spk-patcher-gui"
-version = "0.11.0"
+version = "0.12.0"
 dependencies = [
  "serde",
  "serde_json",
