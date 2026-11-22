@@ -476,18 +476,10 @@ fn write_patched(
 }
 
 /// A suggested output name next to the input.
-pub fn suggested_output(input: &Path, bundle: &Bundle) -> std::path::PathBuf {
+pub fn suggested_output(input: &Path, _bundle: &Bundle) -> std::path::PathBuf {
     let stem = input
         .file_stem()
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default();
-    let panel = if bundle.kit_version == 24 {
-        " - 1.5x chest panel - Omega warp fix"
-    } else {
-        ""
-    };
-    input.with_file_name(format!(
-        "{stem} (Sky Pirates Kit v{}{panel}).iso",
-        bundle.kit_version
-    ))
+    input.with_file_name(format!("{stem} (Sky Pirates Kit).iso"))
 }
