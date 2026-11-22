@@ -3,8 +3,9 @@
 //! A disc image is identified by the SHA-256 of its boot ELF (named by
 //! SYSTEM.CNF's BOOT2 line). An embedded bundle for that ELF holds only the
 //! bytes the kit changes; the patcher copies the image, writes those bytes
-//! into the boot ELF's extent and checks the result against the SHA-256 of
-//! the tested release. Nothing else on the disc changes.
+//! into the boot ELF's extent. The v24 program is hash-verified before its
+//! embedded panel overlay is applied, and the final program is read back
+//! and verified. Nothing else on the disc changes.
 
 use sha2::{Digest, Sha256};
 use std::fmt;
@@ -16,6 +17,7 @@ mod embedded {
     include!(concat!(env!("OUT_DIR"), "/bundles.rs"));
 }
 
+mod panel;
 pub mod steam;
 
 const SECTOR: u64 = 2048;
@@ -157,7 +159,11 @@ pub fn bundles() -> Result<Vec<Bundle>> {
         .iter()
         .map(|(name, data)| Bundle::parse(name, data))
         .collect::<Result<Vec<_>>>()?;
-    v.sort_by(|a, b| b.kit_version.cmp(&a.kit_version).then(a.serial.cmp(&b.serial)));
+    v.sort_by(|a, b| {
+        b.kit_version
+            .cmp(&a.kit_version)
+            .then(a.serial.cmp(&b.serial))
+    });
     Ok(v)
 }
 
@@ -173,6 +179,11 @@ pub fn current_bundles() -> Result<Vec<Bundle>> {
     }
     v.sort_by(|a, b| a.serial.cmp(&b.serial));
     Ok(v)
+}
+
+/// Whether this release installs the enlarged PS2 chest panel for a bundle.
+pub fn enlarged_panel_available(bundle: &Bundle) -> Result<bool> {
+    Ok(panel::find(bundle)?.is_some())
 }
 
 fn read_at(f: &mut File, offset: u64, len: usize) -> Result<Vec<u8>> {
@@ -204,7 +215,9 @@ pub struct BootElf {
 pub fn find_boot_elf(f: &mut File) -> Result<BootElf> {
     let pvd = read_at(f, 16 * SECTOR, SECTOR as usize)?;
     if &pvd[..7] != b"\x01CD001\x01" {
-        return Err(Error::Disc("no ISO9660 primary volume descriptor (is this a PS2 .iso?)".into()));
+        return Err(Error::Disc(
+            "no ISO9660 primary volume descriptor (is this a PS2 .iso?)".into(),
+        ));
     }
     let root_lba = both_endian(&pvd, 158)? as u64;
     let root_len = both_endian(&pvd, 166)? as usize;
@@ -227,20 +240,28 @@ pub fn find_boot_elf(f: &mut File) -> Result<BootElf> {
         let name = String::from_utf8_lossy(&rec[33..33 + rec[32] as usize]).to_string();
         if rec[25] & 0x02 == 0 {
             let base = name.split(';').next().unwrap_or("").to_ascii_uppercase();
-            files.push((base, both_endian(rec, 2)? as u64 * SECTOR, both_endian(rec, 10)?));
+            files.push((
+                base,
+                both_endian(rec, 2)? as u64 * SECTOR,
+                both_endian(rec, 10)?,
+            ));
         }
         pos += size;
     }
     let lookup = |n: &str| files.iter().find(|(name, _, _)| name == n).cloned();
-    let (_, cnf_at, cnf_len) =
-        lookup("SYSTEM.CNF").ok_or_else(|| Error::Disc("no SYSTEM.CNF (not a PS2 game disc)".into()))?;
+    let (_, cnf_at, cnf_len) = lookup("SYSTEM.CNF")
+        .ok_or_else(|| Error::Disc("no SYSTEM.CNF (not a PS2 game disc)".into()))?;
     if cnf_len > 4096 {
         return Err(Error::Disc("SYSTEM.CNF too large".into()));
     }
     let cnf = String::from_utf8_lossy(&read_at(f, cnf_at, cnf_len as usize)?).to_string();
     let boot = cnf
         .lines()
-        .find(|l| l.replace(' ', "").to_ascii_uppercase().starts_with("BOOT2="))
+        .find(|l| {
+            l.replace(' ', "")
+                .to_ascii_uppercase()
+                .starts_with("BOOT2=")
+        })
         .ok_or_else(|| Error::Disc("SYSTEM.CNF has no BOOT2 line".into()))?;
     let name = boot
         .rsplit(|c| c == '\\' || c == ':')
@@ -251,8 +272,8 @@ pub fn find_boot_elf(f: &mut File) -> Result<BootElf> {
         .unwrap_or("")
         .trim()
         .to_ascii_uppercase();
-    let (_, offset, size) =
-        lookup(&name).ok_or_else(|| Error::Disc(format!("boot file {name} not in the root directory")))?;
+    let (_, offset, size) = lookup(&name)
+        .ok_or_else(|| Error::Disc(format!("boot file {name} not in the root directory")))?;
     Ok(BootElf { name, offset, size })
 }
 
@@ -261,6 +282,8 @@ pub fn find_boot_elf(f: &mut File) -> Result<BootElf> {
 pub enum DiscState {
     /// An unmodified disc the kit supports: the newest matching bundle.
     Supported(Bundle),
+    /// A verified v24 disc that can receive the enlarged panel in a new copy.
+    Upgradeable(Bundle),
     /// A disc that already carries this kit release.
     AlreadyPatched(Bundle),
     /// A PS2 disc the kit does not know.
@@ -272,6 +295,8 @@ pub struct Disc {
     pub boot: BootElf,
     pub elf_sha: [u8; 32],
     pub state: DiscState,
+    /// The input already has the 1.5x panel, including the separate installer's output.
+    pub enlarged_chest_panel: bool,
 }
 
 pub fn inspect(path: &Path) -> Result<Disc> {
@@ -280,23 +305,46 @@ pub fn inspect(path: &Path) -> Result<Disc> {
     let elf = read_at(&mut f, boot.offset, boot.size as usize)?;
     let elf_sha: [u8; 32] = Sha256::digest(&elf).into();
     let all = bundles()?;
+    let mut enlarged_chest_panel = false;
     let state = if let Some(b) = all.iter().find(|b| b.original_elf_sha == elf_sha) {
         DiscState::Supported(b.clone())
     } else if let Some(b) = all.iter().find(|b| b.patched_elf_sha == elf_sha) {
-        DiscState::AlreadyPatched(b.clone())
+        if enlarged_panel_available(b)? {
+            DiscState::Upgradeable(b.clone())
+        } else {
+            DiscState::AlreadyPatched(b.clone())
+        }
     } else {
-        DiscState::Unknown
+        let mut state = DiscState::Unknown;
+        for b in all
+            .iter()
+            .filter(|b| b.serial == boot.name && b.elf_size == boot.size)
+        {
+            if let Some(p) = panel::find(b)? {
+                if p.is_applied(&elf) {
+                    enlarged_chest_panel = true;
+                    state = DiscState::AlreadyPatched(b.clone());
+                    break;
+                }
+            }
+        }
+        state
     };
-    Ok(Disc { boot, elf_sha, state })
+    Ok(Disc {
+        boot,
+        elf_sha,
+        state,
+        enlarged_chest_panel,
+    })
 }
 
 /// Result of a successful patch.
 #[derive(Clone, Debug)]
 pub struct Report {
     pub bundle: Bundle,
-    /// The input image is byte-identical to the dump the release was tested
-    /// with, so the output is byte-identical to the tested release image.
-    pub identical_to_tested: bool,
+    /// The input image matches the original reference dump.
+    pub reference_dump: bool,
+    pub enlarged_chest_panel: bool,
     pub output_bytes: u64,
 }
 
@@ -305,11 +353,14 @@ pub struct Report {
 /// again if anything fails.
 pub fn patch(input: &Path, output: &Path, mut progress: impl FnMut(u64, u64)) -> Result<Report> {
     if output.exists() {
-        return Err(Error::Refused(format!("{} already exists; choose a new file name", output.display())));
+        return Err(Error::Refused(format!(
+            "{} already exists; choose a new file name",
+            output.display()
+        )));
     }
     let disc = inspect(input)?;
     let bundle = match disc.state {
-        DiscState::Supported(b) => b,
+        DiscState::Supported(b) | DiscState::Upgradeable(b) => b,
         DiscState::AlreadyPatched(b) => {
             return Err(Error::Refused(format!(
                 "this disc already has Sky Pirates Kit v{} ({}); use your original disc",
@@ -327,7 +378,15 @@ pub fn patch(input: &Path, output: &Path, mut progress: impl FnMut(u64, u64)) ->
     if bundle.elf_size != disc.boot.size {
         return Err(Error::Bundle("boot ELF size differs".into()));
     }
-    let result = write_patched(input, output, &disc.boot, &bundle, &mut progress);
+    // Only remove an output that this call actually created. In particular,
+    // a create_new race must never delete somebody else's existing file.
+    let mut dst = OpenOptions::new()
+        .write(true)
+        .read(true)
+        .create_new(true)
+        .open(output)?;
+    let result = write_patched(input, &mut dst, &disc.boot, &bundle, &mut progress);
+    drop(dst);
     if result.is_err() {
         let _ = std::fs::remove_file(output);
     }
@@ -336,14 +395,13 @@ pub fn patch(input: &Path, output: &Path, mut progress: impl FnMut(u64, u64)) ->
 
 fn write_patched(
     input: &Path,
-    output: &Path,
+    dst: &mut File,
     boot: &BootElf,
     bundle: &Bundle,
     progress: &mut impl FnMut(u64, u64),
 ) -> Result<Report> {
     let mut src = File::open(input)?;
     let total = src.metadata()?.len();
-    let mut dst = OpenOptions::new().write(true).read(true).create_new(true).open(output)?;
     let mut hasher = Sha256::new();
     let mut buf = vec![0u8; COPY_CHUNK];
     let mut done = 0u64;
@@ -362,30 +420,59 @@ fn write_patched(
         return Err(Error::Disc("the input changed while copying".into()));
     }
     let input_sha: [u8; 32] = hasher.finalize().into();
-    for (offset, bytes) in &bundle.runs {
-        dst.seek(SeekFrom::Start(boot.offset + *offset as u64))?;
-        dst.write_all(bytes)?;
+    // Verify the actual copied boot program before applying either stage.
+    let mut elf = read_at(dst, boot.offset, boot.size as usize)?;
+    let copied_sha: [u8; 32] = Sha256::digest(&elf).into();
+    if copied_sha == bundle.original_elf_sha {
+        for (offset, bytes) in &bundle.runs {
+            let start = *offset as usize;
+            elf[start..start + bytes.len()].copy_from_slice(bytes);
+        }
     }
-    dst.flush()?;
-    dst.sync_all()?;
-    let elf = read_at(&mut dst, boot.offset, boot.size as usize)?;
-    let got: [u8; 32] = Sha256::digest(&elf).into();
-    if got != bundle.patched_elf_sha {
+    let base_sha: [u8; 32] = Sha256::digest(&elf).into();
+    if base_sha != bundle.patched_elf_sha {
         return Err(Error::Refused(format!(
-            "verification failed: the patched boot ELF hash {} is not the tested release's {}",
-            hex(&got),
+            "verification failed: the boot ELF hash {} is not the verified kit's {}",
+            hex(&base_sha),
             hex(&bundle.patched_elf_sha)
         )));
     }
+    let overlay = panel::find(bundle)?;
+    if let Some(p) = &overlay {
+        p.apply(&mut elf)?;
+    }
+    let expected: [u8; 32] = Sha256::digest(&elf).into();
+    dst.seek(SeekFrom::Start(boot.offset))?;
+    dst.write_all(&elf)?;
+    dst.flush()?;
+    dst.sync_all()?;
+    let got: [u8; 32] = Sha256::digest(read_at(dst, boot.offset, boot.size as usize)?).into();
+    if got != expected {
+        return Err(Error::Refused(
+            "the output boot program failed read-back verification".into(),
+        ));
+    }
     Ok(Report {
         bundle: bundle.clone(),
-        identical_to_tested: input_sha == bundle.original_iso_sha,
+        reference_dump: input_sha == bundle.original_iso_sha,
+        enlarged_chest_panel: overlay.is_some(),
         output_bytes: total,
     })
 }
 
 /// A suggested output name next to the input.
 pub fn suggested_output(input: &Path, bundle: &Bundle) -> std::path::PathBuf {
-    let stem = input.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-    input.with_file_name(format!("{stem} (Sky Pirates Kit v{}).iso", bundle.kit_version))
+    let stem = input
+        .file_stem()
+        .map(|s| s.to_string_lossy().to_string())
+        .unwrap_or_default();
+    let panel = if bundle.kit_version == 24 {
+        " - 1.5x chest panel"
+    } else {
+        ""
+    };
+    input.with_file_name(format!(
+        "{stem} (Sky Pirates Kit v{}{panel}).iso",
+        bundle.kit_version
+    ))
 }

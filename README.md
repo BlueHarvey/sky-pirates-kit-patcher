@@ -12,22 +12,53 @@ uninstall removes exactly those). Written in Rust; the window app uses Tauri.
 
 ## Download
 
-Windows programs are attached to each GitHub release. Patcher v0.9 installs
+Windows programs are attached to each GitHub release. Patcher v0.10 installs
 Sky Pirates Kit v24 on all four supported discs below and on the Steam version
 (FFXII_TZA.exe 1.0.4.0). The window app uses the Microsoft Edge WebView2
-runtime, which Windows 10 and 11 already include. The patcher version (0.9)
-and the kit version (v24) are numbered separately.
+runtime, which Windows 10 and 11 already include. The patcher version (0.10)
+and the kit version (v24) are numbered separately. The regular window app
+and command-line program both include the larger PS2 chest panel.
+
+## New in v0.10: larger PS2 chest panel
+
+The regular patcher now installs the **1.5× CHEST CONTENTS TRACK panel** on
+all four PS2 editions, including its text and the Japanese item-name glyphs.
+No separate panel installer or Python runtime is needed.
+
+| PS2 edition | Previous panel | v0.10 panel |
+|---|---|---|
+| USA, Germany | 196 × 51 | **294 × 77** |
+| Japan/Korea, IZJS | 196 × 71 | **294 × 107** |
+
+The half pixel of height is rounded up. The right margin, visibility rules,
+RNG and chest-prediction logic are retained. The Steam kit is unchanged.
+
+Choose an original image to install the kit, or an existing **Kit v24** image
+to upgrade its panel. Both paths write a new copy. Images already enlarged by
+v0.10 or the earlier separate panel installer are recognized and refused
+because they need no update. Older kits still require the original image.
+
+Boot the new ISO normally and load in-game memory-card saves. Old PCSX2
+savestates contain the old program code and can restore the old panel.
+
+The separate kit source is unavailable, so the renderer update is generated
+from the existing verified v24 bundles. Both native Rust programs embed the
+same overlays and verify the complete v24 boot-program hash before applying
+them. The final boot program is read back and hash-checked. See
+[the implementation and validation notes](docs/ps2-panel.md).
 
 ## How it works
 
 1. Reads the ISO9660 root directory, finds `SYSTEM.CNF`, and takes the boot
    program named on its `BOOT2` line (e.g. `SLUS_209.63`).
 2. Hashes that boot program (SHA-256) and looks for an embedded **bundle**
-   made for exactly that original. Already-patched discs and unknown discs
-   are recognised and refused.
-3. Copies the image, writes the bundle's byte runs into the boot program's
-   extent, re-reads it and checks its SHA-256 against the tested release. If
-   anything fails, the half-written output is deleted.
+   made for exactly that original. A verified v24 disc can receive the
+   panel upgrade; older kits, unknown discs and already-enlarged images are
+   recognized and refused.
+3. Copies the image and verifies its v24 boot program after applying the
+   base bundle (or directly for a v24 upgrade). It applies the embedded
+   renderer overlay, writes the final boot program and verifies its SHA-256
+   on read-back. If anything fails, its own half-written copy is removed.
 
 A bundle (`bundles/*.spkb`, format in `tools/make_bundle.py`) contains only
 the bytes the kit changes in the boot program: its payload, its program
@@ -52,8 +83,8 @@ Remora fight the game stopped at its gate. A save that still has Remora's
 fight set up by an earlier kit's rematch is put back to "won" when it loads.
 Kit v23 added the RNG overlay to CHEST CONTENTS TRACK (v22); RESET JOB (v20,
 v21) is IZJS only. Other discs (other regions, the USA demo) are reported as
-unknown. An image that already has a kit (v19, v20, v22, v23 or v24) is
-recognised and refused: patch your original image.
+unknown. Images carrying v19, v20, v22, v23 or v24 are recognized; v24 can be upgraded,
+while older kits require your original image.
 
 ## Steam version (The Zodiac Age)
 
@@ -135,7 +166,7 @@ For a PS2 disc:
    installs and lists only the newest bundle of each disc; older bundles can
    stay so that images patched with them are recognised.
 
-Verified (patcher 0.9): from the original images the patcher writes images
+Historical checks for patcher 0.9 (the smaller-panel releases): from the original images the patcher writes images
 byte-identical to the tested v24 releases (USA SHA-256 `c75095bd…`, Germany
 `50a64e93…`, Japan/Korea `67993e83…`, IZJS `a9e14fad…`) and names images that
 already carry a kit by their version. On a copy of the Steam game's x64

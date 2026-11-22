@@ -8,9 +8,11 @@
 //!                                (the Steam version of The Zodiac Age)
 
 use spk_core::steam::{self, GameState};
-use spk_core::{current_bundles, hex, inspect, patch, suggested_output, DiscState};
-use std::path::Path;
+use spk_core::{
+    current_bundles, enlarged_panel_available, hex, inspect, patch, suggested_output, DiscState,
+};
 use std::io::Write;
+use std::path::Path;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::time::Instant;
@@ -40,8 +42,13 @@ fn main() -> ExitCode {
         match current_bundles().and_then(|ps2| Ok((ps2, steam::pc_bundles()?))) {
             Ok((list, pc)) => {
                 for b in list {
+                    let panel = match enlarged_panel_available(&b) {
+                        Ok(true) => ", 1.5x chest panel",
+                        Ok(false) => "",
+                        Err(e) => return fail(e),
+                    };
                     println!(
-                        "Sky Pirates Kit v{:<3} {:<12} {}  ({} kit bytes)",
+                        "Sky Pirates Kit v{:<3} {:<12} {}  ({} kit bytes{panel})",
                         b.kit_version,
                         b.serial,
                         b.name,
@@ -83,8 +90,20 @@ fn main() -> ExitCode {
             "{}: {} — supported, Sky Pirates Kit v{} available",
             disc.boot.name, b.name, b.kit_version
         ),
+        DiscState::Upgradeable(b) => println!(
+            "{}: {} — Sky Pirates Kit v{} found; 1.5x chest panel upgrade available",
+            disc.boot.name, b.name, b.kit_version
+        ),
         DiscState::AlreadyPatched(b) => {
-            println!("{}: {} — already has Sky Pirates Kit v{}", disc.boot.name, b.name, b.kit_version)
+            let panel = if disc.enlarged_chest_panel {
+                " with the 1.5x chest panel"
+            } else {
+                ""
+            };
+            println!(
+                "{}: {} — already has Sky Pirates Kit v{}{panel}",
+                disc.boot.name, b.name, b.kit_version
+            )
         }
         DiscState::Unknown => println!(
             "{}: unknown disc (boot ELF SHA-256 {})",
@@ -99,9 +118,12 @@ fn main() -> ExitCode {
         usage();
         return ExitCode::from(2);
     }
-    let DiscState::Supported(bundle) = &disc.state else {
-        eprintln!("nothing to do");
-        return ExitCode::FAILURE;
+    let bundle = match &disc.state {
+        DiscState::Supported(b) | DiscState::Upgradeable(b) => b,
+        _ => {
+            eprintln!("nothing to do");
+            return ExitCode::FAILURE;
+        }
     };
     let output = args
         .get(2)
@@ -127,12 +149,14 @@ fn main() -> ExitCode {
                 r.bundle.kit_version,
                 r.bundle.changed_bytes()
             );
-            if r.identical_to_tested {
-                println!("The output is byte-identical to the release image that was tested.");
+            if r.enlarged_chest_panel {
+                println!("The 1.5x chest panel is included; no separate installer is needed.");
+            }
+            if r.reference_dump {
+                println!("The input matches the original reference dump.");
             } else {
                 println!(
-                    "The boot program matches the tested release; your image differs from the reference \
-                     dump elsewhere, which is fine."
+                    "The input boot program was hash-verified before patching; the final output was read back and verified."
                 );
             }
             ExitCode::SUCCESS
@@ -155,9 +179,16 @@ fn shown(rel: &str) -> String {
 
 /// The Steam version: find the game folder, identify it, install or uninstall.
 fn steam_command(args: &[String]) -> ExitCode {
-    let action = args.iter().find(|a| *a == "--install" || *a == "--uninstall").map(String::as_str);
+    let action = args
+        .iter()
+        .find(|a| *a == "--install" || *a == "--uninstall")
+        .map(String::as_str);
     let named: Vec<&String> = args.iter().filter(|a| !a.starts_with("--")).collect();
-    if named.len() > 1 || args.iter().any(|a| a.starts_with("--") && Some(a.as_str()) != action) {
+    if named.len() > 1
+        || args
+            .iter()
+            .any(|a| a.starts_with("--") && Some(a.as_str()) != action)
+    {
         usage();
         return ExitCode::from(2);
     }
@@ -194,13 +225,21 @@ fn steam_command(args: &[String]) -> ExitCode {
         ),
     }
     match &game.installed {
-        Some(i) => println!("installed: Sky Pirates Kit v{} ({} files)", i.kit_version, i.files.len()),
+        Some(i) => println!(
+            "installed: Sky Pirates Kit v{} ({} files)",
+            i.kit_version,
+            i.files.len()
+        ),
         None => println!("installed: no Sky Pirates Kit"),
     }
     match action {
         Some("--install") => match steam::install(&folder) {
             Ok(r) => {
-                println!("Sky Pirates Kit v{} installed and verified in {}:", r.kit_version, r.folder.display());
+                println!(
+                    "Sky Pirates Kit v{} installed and verified in {}:",
+                    r.kit_version,
+                    r.folder.display()
+                );
                 for f in &r.files {
                     println!("  added {}", shown(f));
                 }

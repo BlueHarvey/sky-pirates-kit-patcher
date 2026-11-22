@@ -36,11 +36,19 @@ fn main() {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../bundles");
     let mut ps2 = bundles(&dir, "spkb");
     let mut pc = bundles(&dir, "spkw");
+    let mut panels = bundles(&dir, "spkp");
     println!("cargo:rerun-if-env-changed=SPK_TEST_BUNDLES");
     if let Ok(extra) = env::var("SPK_TEST_BUNDLES") {
         ps2.extend(bundles(Path::new(&extra), "spkb"));
         pc.extend(bundles(Path::new(&extra), "spkw"));
+        panels.extend(bundles(Path::new(&extra), "spkp"));
     }
-    let code = table("EMBEDDED", &ps2) + &table("EMBEDDED_PC", &pc);
-    fs::write(Path::new(&env::var("OUT_DIR").unwrap()).join("bundles.rs"), code).unwrap();
+    let code = table("EMBEDDED", &ps2)
+        + &table("EMBEDDED_PC", &pc)
+        + &table("EMBEDDED_PS2_PANEL", &panels);
+    fs::write(
+        Path::new(&env::var("OUT_DIR").unwrap()).join("bundles.rs"),
+        code,
+    )
+    .unwrap();
 }

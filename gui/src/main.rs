@@ -3,7 +3,9 @@
 
 use serde::Serialize;
 use spk_core::steam::{self, GameState};
-use spk_core::{current_bundles, hex, inspect, patch, suggested_output, DiscState};
+use spk_core::{
+    current_bundles, enlarged_panel_available, hex, inspect, patch, suggested_output, DiscState,
+};
 use std::path::PathBuf;
 use tauri::ipc::Channel;
 
@@ -12,6 +14,7 @@ struct Edition {
     kit_version: u16,
     serial: String,
     name: String,
+    panel_1_5x: bool,
 }
 
 #[derive(Serialize)]
@@ -22,6 +25,7 @@ struct DiscView {
     kit_version: u16,
     elf_sha: String,
     suggested_output: String,
+    panel_1_5x: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -34,17 +38,25 @@ struct Progress {
 struct Done {
     kit_version: u16,
     name: String,
-    identical_to_tested: bool,
+    panel_1_5x: bool,
     output: String,
 }
 
 #[tauri::command]
 fn editions() -> Result<Vec<Edition>, String> {
-    Ok(current_bundles()
+    current_bundles()
         .map_err(|e| e.to_string())?
         .into_iter()
-        .map(|b| Edition { kit_version: b.kit_version, serial: b.serial, name: b.name })
-        .collect())
+        .map(|b| {
+            let panel_1_5x = enlarged_panel_available(&b).map_err(|e| e.to_string())?;
+            Ok(Edition {
+                kit_version: b.kit_version,
+                serial: b.serial,
+                name: b.name,
+                panel_1_5x,
+            })
+        })
+        .collect()
 }
 
 #[tauri::command]
@@ -52,15 +64,29 @@ async fn identify(path: String) -> Result<DiscView, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let input = PathBuf::from(&path);
         let disc = inspect(&input).map_err(|e| e.to_string())?;
-        let (state, name, kit_version, suggested) = match &disc.state {
+        let (state, name, kit_version, suggested, panel_1_5x) = match &disc.state {
             DiscState::Supported(b) => (
                 "supported",
                 b.name.clone(),
                 b.kit_version,
                 suggested_output(&input, b).to_string_lossy().to_string(),
+                enlarged_panel_available(b).map_err(|e| e.to_string())?,
             ),
-            DiscState::AlreadyPatched(b) => ("patched", b.name.clone(), b.kit_version, String::new()),
-            DiscState::Unknown => ("unknown", String::new(), 0, String::new()),
+            DiscState::Upgradeable(b) => (
+                "upgrade",
+                b.name.clone(),
+                b.kit_version,
+                suggested_output(&input, b).to_string_lossy().to_string(),
+                true,
+            ),
+            DiscState::AlreadyPatched(b) => (
+                "patched",
+                b.name.clone(),
+                b.kit_version,
+                String::new(),
+                disc.enlarged_chest_panel,
+            ),
+            DiscState::Unknown => ("unknown", String::new(), 0, String::new(), false),
         };
         Ok(DiscView {
             boot: disc.boot.name,
@@ -69,6 +95,7 @@ async fn identify(path: String) -> Result<DiscView, String> {
             kit_version,
             elf_sha: hex(&disc.elf_sha),
             suggested_output: suggested,
+            panel_1_5x,
         })
     })
     .await
@@ -76,21 +103,29 @@ async fn identify(path: String) -> Result<DiscView, String> {
 }
 
 #[tauri::command]
-async fn install(input: String, output: String, on_progress: Channel<Progress>) -> Result<Done, String> {
+async fn install(
+    input: String,
+    output: String,
+    on_progress: Channel<Progress>,
+) -> Result<Done, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let mut last = u64::MAX;
-        let report = patch(&PathBuf::from(&input), &PathBuf::from(&output), |done, total| {
-            let step = if total == 0 { 0 } else { done * 200 / total };
-            if step != last {
-                last = step;
-                let _ = on_progress.send(Progress { done, total });
-            }
-        })
+        let report = patch(
+            &PathBuf::from(&input),
+            &PathBuf::from(&output),
+            |done, total| {
+                let step = if total == 0 { 0 } else { done * 200 / total };
+                if step != last {
+                    last = step;
+                    let _ = on_progress.send(Progress { done, total });
+                }
+            },
+        )
         .map_err(|e| e.to_string())?;
         Ok(Done {
             kit_version: report.bundle.kit_version,
             name: report.bundle.name,
-            identical_to_tested: report.identical_to_tested,
+            panel_1_5x: report.enlarged_chest_panel,
             output,
         })
     })
@@ -116,18 +151,26 @@ struct SteamView {
 /// knows no build of the Steam game yet.
 #[tauri::command]
 fn steam_edition() -> Result<Option<Edition>, String> {
-    Ok(steam::pc_bundles().map_err(|e| e.to_string())?.into_iter().next().map(|b| Edition {
-        kit_version: b.kit_version,
-        serial: format!("{} build(s)", b.builds.len()),
-        name: b.name,
-    }))
+    Ok(steam::pc_bundles()
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .next()
+        .map(|b| Edition {
+            kit_version: b.kit_version,
+            serial: format!("{} build(s)", b.builds.len()),
+            name: b.name,
+            panel_1_5x: false,
+        }))
 }
 
 /// Game folders Steam on this PC knows.
 #[tauri::command]
 async fn steam_find() -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(|| {
-        steam::find_games().into_iter().map(|p| p.to_string_lossy().to_string()).collect()
+        steam::find_games()
+            .into_iter()
+            .map(|p| p.to_string_lossy().to_string())
+            .collect()
     })
     .await
     .map_err(|e| e.to_string())
@@ -173,11 +216,19 @@ async fn steam_install(path: String) -> Result<String, String> {
 async fn steam_uninstall(path: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let r = steam::uninstall(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
-        let mut m = format!("Done: Sky Pirates Kit v{} uninstalled ({} files removed).", r.kit_version, r.removed.len());
+        let mut m = format!(
+            "Done: Sky Pirates Kit v{} uninstalled ({} files removed).",
+            r.kit_version,
+            r.removed.len()
+        );
         if !r.kept.is_empty() {
             m.push_str(&format!(
                 " Kept, because they changed since the install: {}.",
-                r.kept.iter().map(|f| f.replace('/', "\\")).collect::<Vec<_>>().join(", ")
+                r.kept
+                    .iter()
+                    .map(|f| f.replace('/', "\\"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ));
         }
         Ok(m)

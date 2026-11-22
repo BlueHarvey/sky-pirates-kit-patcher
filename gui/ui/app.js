@@ -43,15 +43,20 @@ async function chooseInput() {
     const d = await invoke("identify", { path: input });
     const badge = $("badge");
     badge.className = "badge " + d.state;
-    if (d.state === "supported") {
-      badge.textContent = "Supported";
-      $("disc-text").textContent = `${d.name} — installs Sky Pirates Kit v${d.kit_version}`;
+    if (d.state === "supported" || d.state === "upgrade") {
+      badge.className = "badge supported";
+      badge.textContent = d.state === "upgrade" ? "Upgrade available" : "Supported";
+      $("install").textContent = d.state === "upgrade" ? "Upgrade chest panel" : "Install Sky Pirates Kit";
+      $("disc-text").textContent = d.state === "upgrade"
+        ? `${d.name} — Sky Pirates Kit v${d.kit_version} found. Adds the 1.5× chest panel in a new copy.`
+        : `${d.name} — installs Sky Pirates Kit v${d.kit_version}` + (d.panel_1_5x ? " with the 1.5× chest panel" : "");
       output = d.suggested_output;
       showPath("output-path", output);
       setMessage("");
     } else if (d.state === "patched") {
       badge.textContent = "Already patched";
-      $("disc-text").textContent = `${d.name} — already has Sky Pirates Kit v${d.kit_version}. Choose your original disc image.`;
+      $("disc-text").textContent = `${d.name} — already has Sky Pirates Kit v${d.kit_version}` +
+        (d.panel_1_5x ? " with the 1.5× chest panel. No update needed." : ". Choose your original disc image.");
       setMessage("");
     } else {
       badge.textContent = "Not supported";
@@ -91,10 +96,8 @@ async function install() {
     const r = await invoke("install", { input, output, onProgress: progress });
     $("bar").style.width = "100%";
     setMessage(
-      `Done: Sky Pirates Kit v${r.kit_version} installed and verified. ` +
-        (r.identical_to_tested
-          ? "The new image is identical to the tested release."
-          : "The boot program matches the tested release."),
+      `Done: Sky Pirates Kit v${r.kit_version}` +
+        (r.panel_1_5x ? " with the 1.5× chest panel" : "") + " installed and verified.",
       "ok"
     );
   } catch (e) {
@@ -110,7 +113,7 @@ async function listEditions() {
     $("editions").innerHTML = "";
     for (const e of list) {
       const li = document.createElement("li");
-      li.textContent = `${e.name} — Sky Pirates Kit v${e.kit_version}`;
+      li.textContent = `${e.name} — Sky Pirates Kit v${e.kit_version}` + (e.panel_1_5x ? ", 1.5× chest panel" : "");
       $("editions").appendChild(li);
     }
     const pc = await invoke("steam_edition");
