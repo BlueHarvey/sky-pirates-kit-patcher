@@ -17,6 +17,7 @@ mod embedded {
     include!(concat!(env!("OUT_DIR"), "/bundles.rs"));
 }
 
+mod omega;
 mod panel;
 pub mod steam;
 
@@ -282,7 +283,7 @@ pub fn find_boot_elf(f: &mut File) -> Result<BootElf> {
 pub enum DiscState {
     /// An unmodified disc the kit supports: the newest matching bundle.
     Supported(Bundle),
-    /// A verified v24 disc that can receive the enlarged panel in a new copy.
+    /// A verified v24 disc that can receive the latest updates in a new copy.
     Upgradeable(Bundle),
     /// A disc that already carries this kit release.
     AlreadyPatched(Bundle),
@@ -322,6 +323,12 @@ pub fn inspect(path: &Path) -> Result<Disc> {
         {
             if let Some(p) = panel::find(b)? {
                 if p.is_applied(&elf) {
+                    enlarged_chest_panel = true;
+                    state = DiscState::Upgradeable(b.clone());
+                    break;
+                }
+                let mut restored = elf.clone();
+                if omega::restore(&mut restored, b)? && p.is_applied(&restored) {
                     enlarged_chest_panel = true;
                     state = DiscState::AlreadyPatched(b.clone());
                     break;
@@ -428,6 +435,13 @@ fn write_patched(
             let start = *offset as usize;
             elf[start..start + bytes.len()].copy_from_slice(bytes);
         }
+    } else if copied_sha != bundle.patched_elf_sha {
+        // v0.10 and the separate panel installer are valid upgrade inputs.
+        // Undo known updates only in RAM, then require the complete base hash.
+        let _ = omega::restore(&mut elf, bundle)?;
+        if let Some(p) = panel::find(bundle)? {
+            p.restore(&mut elf)?;
+        }
     }
     let base_sha: [u8; 32] = Sha256::digest(&elf).into();
     if base_sha != bundle.patched_elf_sha {
@@ -441,6 +455,7 @@ fn write_patched(
     if let Some(p) = &overlay {
         p.apply(&mut elf)?;
     }
+    omega::apply(&mut elf, bundle)?;
     let expected: [u8; 32] = Sha256::digest(&elf).into();
     dst.seek(SeekFrom::Start(boot.offset))?;
     dst.write_all(&elf)?;
@@ -467,7 +482,7 @@ pub fn suggested_output(input: &Path, bundle: &Bundle) -> std::path::PathBuf {
         .map(|s| s.to_string_lossy().to_string())
         .unwrap_or_default();
     let panel = if bundle.kit_version == 24 {
-        " - 1.5x chest panel"
+        " - 1.5x chest panel - Omega warp fix"
     } else {
         ""
     };

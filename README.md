@@ -12,14 +12,27 @@ uninstall removes exactly those). Written in Rust; the window app uses Tauri.
 
 ## Download
 
-Windows programs are attached to each GitHub release. Patcher v0.10 installs
+Windows programs are attached to each GitHub release. Patcher v0.11 installs
 Sky Pirates Kit v24 on all four supported discs below and on the Steam version
 (FFXII_TZA.exe 1.0.4.0). The window app uses the Microsoft Edge WebView2
-runtime, which Windows 10 and 11 already include. The patcher version (0.10)
+runtime, which Windows 10 and 11 already include. The patcher version (0.11)
 and the kit version (v24) are numbered separately. The regular window app
 and command-line program both include the larger PS2 chest panel.
 
-## New in v0.10: larger PS2 chest panel
+## New in v0.11: Omega warp preserves fight state
+
+**WARP TO → OMEGA MARK XII** now only requests the same area and entrance.
+It no longer writes Omega's fight-state flag. **REMATCH** retains its existing
+reset behavior, so use that option to enable another fight. This applies to
+all four PS2 editions and to Steam.
+
+The regular patcher includes this fix and the 1.5× PS2 panel. Original PS2
+images, base Kit v24 images, and images enlarged by v0.10 or its separate
+panel installer can all be used to write an updated copy. On Steam, uninstall
+the existing kit with the patcher and install again; game files are preserved.
+See [implementation and validation](docs/omega-warp.md).
+
+## Since v0.10: larger PS2 chest panel
 
 The regular patcher now installs the **1.5× CHEST CONTENTS TRACK panel** on
 all four PS2 editions, including its text and the Japanese item-name glyphs.
@@ -31,12 +44,13 @@ No separate panel installer or Python runtime is needed.
 | Japan/Korea, IZJS | 196 × 71 | **294 × 107** |
 
 The half pixel of height is rounded up. The right margin, visibility rules,
-RNG and chest-prediction logic are retained. The Steam kit is unchanged.
+RNG and chest-prediction logic are retained. The Steam panel size is unchanged.
 
 Choose an original image to install the kit, or an existing **Kit v24** image
-to upgrade its panel. Both paths write a new copy. Images already enlarged by
-v0.10 or the earlier separate panel installer are recognized and refused
-because they need no update. Older kits still require the original image.
+to install the latest updates. Both paths write a new copy. Images enlarged by
+v0.10 or the earlier separate panel installer can receive the Omega fix.
+Images with both current updates are recognized and need no update. Older
+kits still require the original image.
 
 Boot the new ISO normally and load in-game memory-card saves. Old PCSX2
 savestates contain the old program code and can restore the old panel.
@@ -53,11 +67,11 @@ them. The final boot program is read back and hash-checked. See
    program named on its `BOOT2` line (e.g. `SLUS_209.63`).
 2. Hashes that boot program (SHA-256) and looks for an embedded **bundle**
    made for exactly that original. A verified v24 disc can receive the
-   panel upgrade; older kits, unknown discs and already-enlarged images are
+   latest updates; older kits, unknown discs and fully updated images are
    recognized and refused.
 3. Copies the image and verifies its v24 boot program after applying the
    base bundle (or directly for a v24 upgrade). It applies the embedded
-   renderer overlay, writes the final boot program and verifies its SHA-256
+   renderer overlay and Omega warp fix, writes the final boot program and verifies its SHA-256
    on read-back. If anything fails, its own half-written copy is removed.
 
 A bundle (`bundles/*.spkb`, format in `tools/make_bundle.py`) contains only

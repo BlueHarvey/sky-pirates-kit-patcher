@@ -46,17 +46,17 @@ async function chooseInput() {
     if (d.state === "supported" || d.state === "upgrade") {
       badge.className = "badge supported";
       badge.textContent = d.state === "upgrade" ? "Upgrade available" : "Supported";
-      $("install").textContent = d.state === "upgrade" ? "Upgrade chest panel" : "Install Sky Pirates Kit";
+      $("install").textContent = d.state === "upgrade" ? "Update Sky Pirates Kit" : "Install Sky Pirates Kit";
       $("disc-text").textContent = d.state === "upgrade"
-        ? `${d.name} — Sky Pirates Kit v${d.kit_version} found. Adds the 1.5× chest panel in a new copy.`
-        : `${d.name} — installs Sky Pirates Kit v${d.kit_version}` + (d.panel_1_5x ? " with the 1.5× chest panel" : "");
+        ? `${d.name} — Sky Pirates Kit v${d.kit_version} found. Updates the Omega warp behavior and includes the 1.5× chest panel in a new copy.`
+        : `${d.name} — installs Sky Pirates Kit v${d.kit_version}` + (d.panel_1_5x ? " with the 1.5× chest panel and Omega warp fix" : "");
       output = d.suggested_output;
       showPath("output-path", output);
       setMessage("");
     } else if (d.state === "patched") {
       badge.textContent = "Already patched";
       $("disc-text").textContent = `${d.name} — already has Sky Pirates Kit v${d.kit_version}` +
-        (d.panel_1_5x ? " with the 1.5× chest panel. No update needed." : ". Choose your original disc image.");
+        (d.panel_1_5x ? " with the 1.5× chest panel and Omega warp fix. No update needed." : ". Choose your original disc image.");
       setMessage("");
     } else {
       badge.textContent = "Not supported";
@@ -97,7 +97,7 @@ async function install() {
     $("bar").style.width = "100%";
     setMessage(
       `Done: Sky Pirates Kit v${r.kit_version}` +
-        (r.panel_1_5x ? " with the 1.5× chest panel" : "") + " installed and verified.",
+        (r.panel_1_5x ? " with the 1.5× chest panel and Omega warp fix" : "") + " installed and verified.",
       "ok"
     );
   } catch (e) {

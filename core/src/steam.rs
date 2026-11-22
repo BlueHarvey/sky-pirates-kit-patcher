@@ -120,6 +120,9 @@ pub fn pc_bundles() -> Result<Vec<PcBundle>> {
         .iter()
         .map(|(name, data)| PcBundle::parse(name, data))
         .collect::<Result<Vec<_>>>()?;
+    for bundle in &mut v {
+        crate::omega::steam(bundle)?;
+    }
     v.sort_by(|a, b| b.kit_version.cmp(&a.kit_version));
     Ok(v)
 }

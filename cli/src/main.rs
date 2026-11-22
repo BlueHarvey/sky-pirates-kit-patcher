@@ -43,7 +43,7 @@ fn main() -> ExitCode {
             Ok((list, pc)) => {
                 for b in list {
                     let panel = match enlarged_panel_available(&b) {
-                        Ok(true) => ", 1.5x chest panel",
+                        Ok(true) => ", 1.5x chest panel, Omega warp fix",
                         Ok(false) => "",
                         Err(e) => return fail(e),
                     };
@@ -91,12 +91,12 @@ fn main() -> ExitCode {
             disc.boot.name, b.name, b.kit_version
         ),
         DiscState::Upgradeable(b) => println!(
-            "{}: {} — Sky Pirates Kit v{} found; 1.5x chest panel upgrade available",
+            "{}: {} — Sky Pirates Kit v{} found; update available (1.5x chest panel and Omega warp fix)",
             disc.boot.name, b.name, b.kit_version
         ),
         DiscState::AlreadyPatched(b) => {
             let panel = if disc.enlarged_chest_panel {
-                " with the 1.5x chest panel"
+                " with the 1.5x chest panel and Omega warp fix"
             } else {
                 ""
             };
@@ -151,6 +151,7 @@ fn main() -> ExitCode {
             );
             if r.enlarged_chest_panel {
                 println!("The 1.5x chest panel is included; no separate installer is needed.");
+                println!("Warp To Omega preserves its fight state; use Rematch to reset it.");
             }
             if r.reference_dump {
                 println!("The input matches the original reference dump.");

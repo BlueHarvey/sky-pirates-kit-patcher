@@ -12,7 +12,7 @@ $env:CARGO_ENCODED_RUSTFLAGS = "--remap-path-prefix=$cargoHome=cargo$sep--remap-
 $env:CARGO_TARGET_DIR = Join-Path $root 'target\dist'
 Push-Location $root
 try {
-    cargo build --release -p spk-patcher-cli -p spk-patcher-gui
+    cargo build --locked --release -p spk-patcher-cli -p spk-patcher-gui
     if ($LASTEXITCODE) { throw "cargo build failed" }
 } finally {
     Pop-Location

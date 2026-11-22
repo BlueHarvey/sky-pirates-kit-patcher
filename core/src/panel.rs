@@ -97,6 +97,18 @@ impl<'a> Panel<'a> {
         let got: [u8; 32] = Sha256::digest(&restored).into();
         got == self.base_sha
     }
+
+    /// Normalize an existing enlarged image before installing newer updates.
+    /// Identification must verify all edited and unedited bytes first.
+    pub(crate) fn restore(&self, elf: &mut [u8]) -> Result<()> {
+        if !self.is_applied(elf) {
+            return Err(Error::Bundle("not a verified enlarged v24 program".into()));
+        }
+        for c in &self.changes {
+            elf[c.offset..c.offset + c.old.len()].copy_from_slice(c.old);
+        }
+        Ok(())
+    }
 }
 
 pub(crate) fn find(bundle: &Bundle) -> Result<Option<Panel<'static>>> {
@@ -153,9 +165,15 @@ mod tests {
         assert_eq!(&enlarged[4..8], b"abcd");
         assert_eq!(&enlarged[60..64], b"wxyz");
         assert!(p.is_applied(&enlarged));
+        let mut restored = enlarged.clone();
+        p.restore(&mut restored).unwrap();
+        assert_eq!(restored, original);
         // Tampering outside the renderer edits must also be rejected.
         enlarged[20] ^= 1;
         assert!(!p.is_applied(&enlarged));
+        let before = enlarged.clone();
+        assert!(p.restore(&mut enlarged).is_err());
+        assert_eq!(enlarged, before);
         let mut wrong = original.clone();
         wrong[20] ^= 1;
         let before = wrong.clone();
