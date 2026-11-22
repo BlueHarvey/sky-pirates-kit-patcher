@@ -201,12 +201,8 @@ async fn steam_identify(path: String) -> Result<SteamView, String> {
 #[tauri::command]
 async fn steam_install(path: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let r = steam::install(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
-        Ok(format!(
-            "Done: Sky Pirates Kit v{} installed and verified ({} files added). Start the game from Steam as usual.",
-            r.kit_version,
-            r.files.len()
-        ))
+        steam::install(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
+        Ok("Done: Sky Pirates Kit was installed successfully.".to_string())
     })
     .await
     .map_err(|e| e.to_string())?

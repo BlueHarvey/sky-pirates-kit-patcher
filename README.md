@@ -21,8 +21,9 @@ and command-line program both include the larger PS2 chest panel.
 
 ## New in v0.12: simpler tab instructions
 
-The PS2 tab uses the shorter ISO-copy instruction and installation completion
-message. The extra Omega/update paragraph has been removed from the Steam tab.
+The PS2 tab uses the shorter ISO-copy instruction. Both tabs use the shorter
+installation completion message. The extra Omega/update paragraph has been
+removed from the Steam tab.
 
 ## Since v0.11: Omega warp preserves fight state
 
