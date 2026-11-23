@@ -19,7 +19,14 @@ runtime, which Windows 10 and 11 already include. The patcher version (0.12)
 and the kit version (v24) are numbered separately. The regular window app
 and command-line program both include the larger PS2 chest panel.
 
-## New in v0.12: simpler tab instructions
+## New in v0.12
+
+- On Steam, **LOAD STATE** places the party at the saved position during area
+  entry. This also skips the special teleporter arrival for Shemhazai and
+  Zeromus when you load a state.
+- On PS2 and Steam, **MORE → MUSIC PLAYER** is available in the field.
+  Choose a track or select **STOP MUSIC**. The game can change the music when
+  you enter another area. The Steam menu lists tracks by their in-game IDs.
 
 The PS2 tab uses the shorter ISO-copy instruction. Both tabs use the shorter
 installation completion message. The extra Omega/update paragraph has been
@@ -55,7 +62,7 @@ RNG and chest-prediction logic are retained. The Steam panel size is unchanged.
 Choose an original image to install the kit, or an existing **Kit v24** image
 to install the latest updates. Both paths write a new copy. Images enlarged by
 v0.10 or the earlier separate panel installer can receive the Omega fix.
-Images with both current updates are recognized and need no update. Older
+Images with all current updates are recognized and need no update. Older
 kits still require the original image.
 
 Boot the new ISO normally and load in-game memory-card saves. Old PCSX2
@@ -77,8 +84,9 @@ them. The final boot program is read back and hash-checked. See
    recognized and refused.
 3. Copies the image and verifies its v24 boot program after applying the
    base bundle (or directly for a v24 upgrade). It applies the embedded
-   renderer overlay and Omega warp fix, writes the final boot program and verifies its SHA-256
-   on read-back. If anything fails, its own half-written copy is removed.
+   renderer overlay, Omega warp fix and Music Player update. It writes the
+   final boot program and verifies its SHA-256 on read-back. If anything
+   fails, its own half-written copy is removed.
 
 A bundle (`bundles/*.spkb`, format in `tools/make_bundle.py`) contains only
 the bytes the kit changes in the boot program: its payload, its program
@@ -117,9 +125,9 @@ LB + LT + RB + D-pad Right on a controller, opens it in the field. SAVE STATE
 / LOAD STATE, SAVE GAME / LOAD GAME (the game's own save screen, anywhere),
 GIL / LP / EXP, WARP TO, ADD ITEMS, CHANGE HP / MP, REMATCH, ONE HIT K.O,
 STATUS EFFECT / AILMENT, GET ALL, FILL LICENSES and RESET JOB (both job
-boards), and CHEST CONTENTS TRACK with its panel. Left out: the PS2's unused
-map and its MUSIC PLAYER (not known in The Zodiac Age) and the Air Cutter
-Remora rematch. The kit writes a log to `x64\SkyPiratesKit\SkyPiratesKit.log`.
+boards), CHEST CONTENTS TRACK with its panel, and MUSIC PLAYER. The PS2's
+Unused Map and the Air Cutter Remora rematch are unavailable on Steam. The
+kit writes a log to `x64\SkyPiratesKit\SkyPiratesKit.log`.
 Other versions of the program are reported as not supported; on them the
 kit, if copied by hand, only writes its log and stays off.
 
@@ -147,6 +155,10 @@ patcher's Uninstall removes it too).
 A Steam bundle (`bundles/tza-steam-v<N>.spkw`) holds the kit's own two DLLs
 and the build hashes, no game bytes. `make_pc_bundle.py` reads the builds from the kit's edition header, so
 the patcher offers the kit for exactly the builds the kit accepts.
+
+To rebuild the Steam update's embedded code with Clang and Python, run
+`python tools/tza_update.py bundles/tza-steam-v24-update.spku`. The extension
+uses the installed game's music and is applied only to the verified v24 kit.
 
 ## Building
 

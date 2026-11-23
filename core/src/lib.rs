@@ -17,9 +17,11 @@ mod embedded {
     include!(concat!(env!("OUT_DIR"), "/bundles.rs"));
 }
 
+mod music;
 mod omega;
 mod panel;
 pub mod steam;
+mod tza_update;
 
 const SECTOR: u64 = 2048;
 const COPY_CHUNK: usize = 8 << 20;
@@ -328,7 +330,15 @@ pub fn inspect(path: &Path) -> Result<Disc> {
                     break;
                 }
                 let mut restored = elf.clone();
-                if omega::restore(&mut restored, b)? && p.is_applied(&restored) {
+                if !omega::restore(&mut restored, b)? {
+                    continue;
+                }
+                if p.is_applied(&restored) {
+                    enlarged_chest_panel = true;
+                    state = DiscState::Upgradeable(b.clone());
+                    break;
+                }
+                if music::restore(&mut restored, b)? && p.is_applied(&restored) {
                     enlarged_chest_panel = true;
                     state = DiscState::AlreadyPatched(b.clone());
                     break;
@@ -436,7 +446,7 @@ fn write_patched(
             elf[start..start + bytes.len()].copy_from_slice(bytes);
         }
     } else if copied_sha != bundle.patched_elf_sha {
-        // v0.10 and the separate panel installer are valid upgrade inputs.
+        // The earlier panel and Omega updates are valid upgrade inputs.
         // Undo known updates only in RAM, then require the complete base hash.
         let _ = omega::restore(&mut elf, bundle)?;
         if let Some(p) = panel::find(bundle)? {
@@ -456,6 +466,7 @@ fn write_patched(
         p.apply(&mut elf)?;
     }
     omega::apply(&mut elf, bundle)?;
+    music::apply(&mut elf, bundle)?;
     let expected: [u8; 32] = Sha256::digest(&elf).into();
     dst.seek(SeekFrom::Start(boot.offset))?;
     dst.write_all(&elf)?;

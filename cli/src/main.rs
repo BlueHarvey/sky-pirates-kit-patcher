@@ -43,7 +43,7 @@ fn main() -> ExitCode {
             Ok((list, pc)) => {
                 for b in list {
                     let panel = match enlarged_panel_available(&b) {
-                        Ok(true) => ", 1.5x chest panel, Omega warp fix",
+                        Ok(true) => ", 1.5x chest panel, Omega warp fix, Music Player",
                         Ok(false) => "",
                         Err(e) => return fail(e),
                     };
@@ -91,12 +91,12 @@ fn main() -> ExitCode {
             disc.boot.name, b.name, b.kit_version
         ),
         DiscState::Upgradeable(b) => println!(
-            "{}: {} — Sky Pirates Kit v{} found; update available (1.5x chest panel and Omega warp fix)",
+            "{}: {} — Sky Pirates Kit v{} found; update available",
             disc.boot.name, b.name, b.kit_version
         ),
         DiscState::AlreadyPatched(b) => {
             let panel = if disc.enlarged_chest_panel {
-                " with the 1.5x chest panel and Omega warp fix"
+                " with the latest updates"
             } else {
                 ""
             };

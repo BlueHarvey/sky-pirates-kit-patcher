@@ -122,6 +122,14 @@ pub fn pc_bundles() -> Result<Vec<PcBundle>> {
         .collect::<Result<Vec<_>>>()?;
     for bundle in &mut v {
         crate::omega::steam(bundle)?;
+        if bundle.kit_version == 24 {
+            let (_, dll) = bundle
+                .files
+                .iter_mut()
+                .find(|(path, _)| path == "SkyPiratesKit/SkyPiratesKit.dll")
+                .ok_or_else(|| Error::Bundle("v24 Steam kit DLL missing".into()))?;
+            crate::tza_update::apply(dll)?;
+        }
     }
     v.sort_by(|a, b| b.kit_version.cmp(&a.kit_version));
     Ok(v)
