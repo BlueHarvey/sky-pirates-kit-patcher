@@ -23,9 +23,13 @@ pub(crate) struct Panel<'a> {
 
 impl<'a> Panel<'a> {
     fn parse(data: &'a [u8]) -> Result<Self> {
+        Self::parse_overlay(data, b"SPKP")
+    }
+
+    fn parse_overlay(data: &'a [u8], magic: &[u8; 4]) -> Result<Self> {
         let mut c = Cursor { data, pos: 0 };
-        if c.take(4)? != b"SPKP" || c.u16()? != 1 {
-            return Err(Error::Bundle("unknown PS2 panel overlay format".into()));
+        if c.take(4)? != magic || c.u16()? != 1 {
+            return Err(Error::Bundle("unknown PS2 overlay format".into()));
         }
         let kit_version = c.u16()?;
         let elf_size = c.u32()? as usize;
@@ -33,7 +37,7 @@ impl<'a> Panel<'a> {
         let serial = c.string()?;
         let count = c.u32()?;
         if count == 0 || count > 64 {
-            return Err(Error::Bundle("invalid panel overlay run count".into()));
+            return Err(Error::Bundle("invalid PS2 overlay run count".into()));
         }
         let mut changes = Vec::new();
         let mut end = 0;
@@ -43,7 +47,7 @@ impl<'a> Panel<'a> {
             let next = offset.checked_add(size);
             if size == 0 || offset < end || next.map_or(true, |n| n > elf_size) {
                 return Err(Error::Bundle(
-                    "panel overlay runs overlap or exceed the ELF".into(),
+                    "PS2 overlay runs overlap or exceed the ELF".into(),
                 ));
             }
             end = next.unwrap();
@@ -54,7 +58,7 @@ impl<'a> Panel<'a> {
             });
         }
         if c.pos != data.len() {
-            return Err(Error::Bundle("trailing panel overlay data".into()));
+            return Err(Error::Bundle("trailing PS2 overlay data".into()));
         }
         Ok(Self {
             kit_version,
@@ -80,9 +84,7 @@ impl<'a> Panel<'a> {
                 "panel overlay does not match the verified v24 boot program".into(),
             ));
         }
-        for c in &self.changes {
-            elf[c.offset..c.offset + c.new.len()].copy_from_slice(c.new);
-        }
+        self.write_bytes(elf, true);
         Ok(())
     }
 
@@ -104,10 +106,51 @@ impl<'a> Panel<'a> {
         if !self.is_applied(elf) {
             return Err(Error::Bundle("not a verified enlarged v24 program".into()));
         }
-        for c in &self.changes {
-            elf[c.offset..c.offset + c.old.len()].copy_from_slice(c.old);
-        }
+        self.write_bytes(elf, false);
         Ok(())
+    }
+
+    fn write_bytes(&self, elf: &mut [u8], apply: bool) {
+        for change in &self.changes {
+            let bytes = if apply { change.new } else { change.old };
+            elf[change.offset..change.offset + bytes.len()].copy_from_slice(bytes);
+        }
+    }
+}
+
+pub(crate) struct AreaMusic(Panel<'static>);
+
+impl AreaMusic {
+    pub(crate) fn find(bundle: &Bundle) -> Result<Self> {
+        for (_, bytes) in super::embedded::EMBEDDED_PS2_MUSIC {
+            let overlay = Panel::parse_overlay(bytes, b"SPKM")?;
+            if overlay.kit_version == bundle.kit_version
+                && overlay.elf_size == bundle.elf_size as usize
+                && overlay.base_sha == bundle.patched_elf_sha
+                && overlay.serial == bundle.serial
+            {
+                return Ok(Self(overlay));
+            }
+        }
+        Err(Error::Bundle(format!("missing PS2 area music overlay for {}", bundle.serial)))
+    }
+
+    /// Called after the complete base ELF is verified and the panel is applied.
+    pub(crate) fn apply(&self, elf: &mut [u8]) -> Result<()> {
+        if !self.0.check_bytes(elf, false) {
+            return Err(Error::Bundle("PS2 area music signatures do not match".into()));
+        }
+        self.0.write_bytes(elf, true);
+        Ok(())
+    }
+
+    /// The caller still verifies the whole ELF after removing all overlays.
+    pub(crate) fn restore(&self, elf: &mut [u8]) -> bool {
+        if !self.0.check_bytes(elf, true) {
+            return false;
+        }
+        self.0.write_bytes(elf, false);
+        true
     }
 }
 

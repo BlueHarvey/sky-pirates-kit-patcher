@@ -16,10 +16,12 @@ start:
 .set render_rows, start + 0x49444 - 0x8f000
 .set action, start + 0x48868 - 0x8f000
 .set action_arg, start + 0x4886c - 0x8f000
-.set music_map, start + 0x8ac30 - 0x8f000
+.set music_pending_map, start + 0x8ac30 - 0x8f000
 .set music_track, start + 0x8ac34 - 0x8f000
 .set music_ticks, start + 0x8ac38 - 0x8f000
-.set music_previous, start + 0x8ac3c - 0x8f000
+.set music_scope, start + 0x8ac3c - 0x8f000
+.set music_choice, start + 0x8ac40 - 0x8f000
+.set music_hooks_tried, start + 0x8ac44 - 0x8f000
 
 .equ current_map, 0x21654c4
 .equ incoming_map, 0x1eed064
@@ -29,6 +31,11 @@ start:
 .equ release_music, 0x360e50
 .equ stop_music, 0x2dede0
 .equ play_music, 0x2dece0
+.equ native_bgm, 0x26de00
+.equ room_area, 0x264f90
+.equ map_records, 0x2099d88
+.equ revert, 255
+.equ row_size, 24
 
 .macro link_entrance address, instruction
     mov ecx, \address
@@ -106,8 +113,8 @@ music_row:
 
 .org 0x290
 music_confirm:
-    imul rax, r8, 12
-    lea rdx, [rip + tracks + 12]
+    imul rax, r8, row_size
+    lea rdx, [rip + tracks + row_size]
     movzx edx, byte ptr [rdx + rax]
     mov ecx, 13 // The existing Kit MUSIC action number.
     xor r8d, r8d
@@ -117,32 +124,56 @@ music_confirm:
 music_action:
     cmp dword ptr [rip + action], 13
     jne kit_dispatch
-    sub rsp, 0x28
+    sub rsp, 0x38
     cmp dword ptr [incoming_map], 0
     jge action_unavailable
     mov eax, dword ptr [current_map]
     test eax, eax
     jle action_unavailable
-    // Replace an unfinished selection only if it belongs to this area.
-    cmp eax, dword ptr [rip + music_map]
+    mov ecx, eax
+    call scope_for_room
+    test eax, eax
+    je action_unavailable
+    mov edx, dword ptr [rip + action_arg]
+    cmp edx, revert
+    je action_revert
+    mov dword ptr [rip + music_scope], eax
+    or eax, -1
+    test edx, edx
+    cmovne eax, edx
+    mov dword ptr [rip + music_choice], eax
+    mov dword ptr [rsp + 0x20], eax
+    call install_music_hooks
+    jmp action_queue
+action_revert:
+    mov dword ptr [rip + music_scope], 0
+    xor ecx, ecx
+    mov eax, native_bgm
+    call rax
+    mov dword ptr [rsp + 0x20], eax
+action_queue:
+    mov eax, dword ptr [current_map]
+    cmp eax, dword ptr [rip + music_pending_map]
     jne music_begin
     cmp dword ptr [rip + music_ticks], 0
     je music_begin
     mov ecx, dword ptr [rip + music_track]
+    cmp ecx, dword ptr [current_bgm]
+    je music_begin
     mov eax, release_music
     call rax
 music_begin:
     mov eax, dword ptr [current_map]
-    mov dword ptr [rip + music_map], eax
+    mov dword ptr [rip + music_pending_map], eax
     mov dword ptr [rip + music_ticks], 0
     mov ecx, dword ptr [current_bgm]
+    cmp ecx, dword ptr [rsp + 0x20]
+    je action_ok
     call stop_current
-    mov eax, dword ptr [current_bgm]
-    mov dword ptr [rip + music_previous], eax
-    mov ecx, dword ptr [rip + action_arg]
+    mov ecx, dword ptr [rsp + 0x20]
     mov dword ptr [rip + music_track], ecx
     test ecx, ecx
-    je action_ok
+    js action_ok
     mov eax, request_music
     call rax
     mov dword ptr [rip + music_ticks], 600
@@ -152,24 +183,33 @@ action_ok:
 action_unavailable:
     mov eax, 2
 action_return:
-    add rsp, 0x28
+    add rsp, 0x38
     ret
 
-.org 0x380
+.org 0x400
 music_frame:
-    cmp dword ptr [rip + music_ticks], 0
-    je kit_frame
-    mov eax, dword ptr [current_map]
-    cmp eax, dword ptr [rip + music_map]
-    jne cancel_and_continue
-    cmp dword ptr [incoming_map], 0
-    jge cancel_and_continue
-    mov eax, dword ptr [current_bgm]
-    cmp eax, dword ptr [rip + music_previous]
-    jne cancel_and_continue
-    dec dword ptr [rip + music_ticks]
     sub rsp, 0x28
+    cmp dword ptr [rip + music_scope], 0
+    je check_pending
+    mov ecx, dword ptr [current_map]
+    call scope_for_room
+    test eax, eax
+    je check_pending
+    cmp eax, dword ptr [rip + music_scope]
+    je check_pending
+    mov dword ptr [rip + music_scope], 0
+check_pending:
+    cmp dword ptr [rip + music_ticks], 0
+    je frame_continue
+    mov eax, dword ptr [current_map]
+    cmp eax, dword ptr [rip + music_pending_map]
+    jne cancel_pending
+    cmp dword ptr [incoming_map], 0
+    jge cancel_pending
+    dec dword ptr [rip + music_ticks]
     mov ecx, dword ptr [rip + music_track]
+    cmp ecx, dword ptr [current_bgm]
+    je cancel_pending
     mov eax, music_status
     call rax
     test eax, eax
@@ -182,17 +222,15 @@ music_frame:
 check_loaded:
     cmp eax, 5
     jne frame_continue
-    mov ecx, dword ptr [rip + music_previous]
+    mov ecx, dword ptr [current_bgm]
     call stop_current
     mov ecx, dword ptr [rip + music_track]
     mov eax, play_music
     call rax
+cancel_pending:
     mov dword ptr [rip + music_ticks], 0
 frame_continue:
     add rsp, 0x28
-    jmp kit_frame
-cancel_and_continue:
-    mov dword ptr [rip + music_ticks], 0
     jmp kit_frame
 
 // Drop the current song from the game's preload table before stopping it.
@@ -214,12 +252,12 @@ stop_done:
 stop_return:
     ret
 
-.org 0x500
+.org 0x540
 music_status_row:
     movsxd r8, eax
     shl r8, 5
     add r8, r10
-    imul rcx, r13, 12
+    imul rcx, r13, row_size
     lea rdx, [rip + tracks + 1]
     add rdx, rcx
     inc eax
@@ -230,8 +268,10 @@ music_status_row:
     mov dword ptr [r8 + 0x14], esi
     mov dword ptr [r8 + 0x18], -1
     mov dword ptr [r8 + 0x1c], ebx
-    movzx ecx, byte ptr [rdx + 11]
+    movzx ecx, byte ptr [rdx + row_size - 1]
     test ecx, ecx
+    je music_row_done
+    cmp ecx, revert
     je music_row_done
     cmp ecx, dword ptr [rip + music_track]
     jne check_playing
@@ -252,5 +292,72 @@ music_row_done:
 loading_label: .asciz "LOADING"
 playing_label: .asciz "PLAYING"
 
-.org 0x600
+.org 0x680
+scope_for_room:
+    // The map-record table groups rooms by the same location ID used for
+    // their area names. Group 1 is shared by unrelated ungrouped rooms.
+    xor eax, eax
+    test ecx, ecx
+    jle scope_return
+    lea eax, [rcx + 0x10000]
+    mov rdx, qword ptr [map_records]
+    test rdx, rdx
+    je scope_return
+    mov r8d, dword ptr [rdx + 8]
+    sub r8d, dword ptr [rdx + 4]
+    shr r8d, 3
+    cmp ecx, r8d
+    jae scope_return
+    sub rsp, 0x28
+    mov dword ptr [rsp + 0x20], eax
+    mov eax, room_area
+    call rax
+    cmp eax, 1
+    cmovbe eax, dword ptr [rsp + 0x20]
+    add rsp, 0x28
+scope_return:
+    ret
+
+.macro link_bgm address
+    mov ecx, \address
+    mov edx, 0xe8
+    mov r8d, native_bgm
+    lea r9, [rip + choose_area_bgm]
+    call kit_link
+.endm
+
+install_music_hooks:
+    cmp byte ptr [rip + music_hooks_tried], 0
+    jne hooks_return
+    sub rsp, 0x28
+    link_bgm 0x345413
+    link_bgm 0x345784
+    link_bgm 0x35cc46
+    mov byte ptr [rip + music_hooks_tried], 1
+    add rsp, 0x28
+hooks_return:
+    ret
+
+choose_area_bgm:
+    cmp dword ptr [rip + music_scope], 0
+    je native_area_bgm
+    sub rsp, 0x38
+    mov dword ptr [rsp + 0x20], ecx
+    mov ecx, dword ptr [current_map]
+    call scope_for_room
+    mov ecx, dword ptr [rsp + 0x20]
+    add rsp, 0x38
+    test eax, eax
+    je native_area_bgm
+    cmp eax, dword ptr [rip + music_scope]
+    jne leave_music_scope
+    mov eax, dword ptr [rip + music_choice]
+    ret
+leave_music_scope:
+    mov dword ptr [rip + music_scope], 0
+native_area_bgm:
+    mov eax, native_bgm
+    jmp rax
+
+.org 0x800
 tracks: // The generator appends the count and fixed-width track labels.

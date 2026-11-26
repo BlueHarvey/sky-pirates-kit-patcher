@@ -8,6 +8,11 @@ from tempfile import TemporaryDirectory
 
 # Track IDs with musicNNN.win.mab files in the supported Steam game.
 TRACKS = (7, *range(15, 93), *range(94, 117), *range(200, 214))
+ROW_SIZE = 24
+
+
+def music_row(label, track):
+    return struct.pack(f"<{ROW_SIZE - 1}sB", label.encode("ascii"), track)
 
 
 def assemble(clang, build_dir):
@@ -29,8 +34,8 @@ def assemble(clang, build_dir):
         if name.rstrip(b"\0") == b".text":
             if relocations:
                 raise ValueError("Extension must be position independent")
-            labels = [b"STOP MUSIC\0\0"]
-            labels.extend(f"TRACK {n:03d}".encode() + b"\0\0" + bytes([n]) for n in TRACKS)
+            labels = [music_row("STOP MUSIC", 0), music_row("REVERT TO ORIGINAL", 255)]
+            labels.extend(music_row(f"TRACK {n:03d}", n) for n in TRACKS)
             return data[offset:offset + size] + bytes([len(labels)]) + b"".join(labels)
     raise ValueError("Extension is missing its code section")
 

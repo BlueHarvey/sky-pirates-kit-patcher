@@ -1,4 +1,4 @@
-//! Make the existing PS2 music menu available outside the Unused Map.
+//! Recognize the first field music update for upgrades from patcher v0.12.
 
 use crate::{Bundle, Error, Result};
 
@@ -87,12 +87,13 @@ fn change(elf: &mut [u8], bundle: &Bundle, reverse: bool) -> Result<bool> {
     Ok(true)
 }
 
-/// The caller verifies the complete kit before applying this update.
+/// Recreate the legacy music changes for compatibility tests.
+#[cfg(test)]
 pub(crate) fn apply(elf: &mut [u8], bundle: &Bundle) -> Result<()> {
     change(elf, bundle, false).map(|_| ())
 }
 
-/// Normalize the music update before checking the whole image hash.
+/// Remove the legacy music changes before checking the whole program hash.
 pub(crate) fn restore(elf: &mut [u8], bundle: &Bundle) -> Result<bool> {
     change(elf, bundle, true)
 }

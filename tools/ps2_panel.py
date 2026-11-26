@@ -286,6 +286,10 @@ def sparse_kit(bundle):
 def overlay(bundle):
     original = sparse_kit(bundle)
     revised, _ = resize_v24(original)
+    return encode_overlay(bundle, original, revised, b"SPKP")
+
+
+def encode_overlay(bundle, original, revised, magic):
     runs = []
     for off in range(0, len(original), 4):
         if original[off:off+4] != revised[off:off+4]:
@@ -295,7 +299,7 @@ def overlay(bundle):
             else:
                 runs.append((off, original[off:off+4], revised[off:off+4]))
     serial = bundle.serial.encode("utf-8")
-    data = b"SPKP"+struct.pack("<HHI", 1, 24, bundle.size)+bundle.patched_sha
+    data = magic+struct.pack("<HHI", 1, 24, bundle.size)+bundle.patched_sha
     data += struct.pack("<H", len(serial))+serial+struct.pack("<I", len(runs))
     for off, old, new in runs:
         data += struct.pack("<II", off, len(old))+old+new

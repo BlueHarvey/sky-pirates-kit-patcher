@@ -1,5 +1,6 @@
 * text=auto
 *.spkb binary
 *.spkw binary
+*.spkm binary
 *.png binary
 *.ico binary

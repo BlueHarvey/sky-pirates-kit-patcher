@@ -21,7 +21,7 @@ pub(crate) fn apply(dll: &mut Vec<u8>) -> Result<()> {
         (0x4147, b"\xe8\x94\x7e\0\0", 0xe8, 0),
         (0xc0e1, b"\xc6\x04\x25\xec\x4d\x16\x02\x02\x40\x88\x34\x25\xed\x4d\x16\x02", 0xe9, 0x180),
         (0xd794, b"\xe8\xf7\x63\xff\xff", 0xe8, 0x2c0),
-        (0x7b56, b"\xe8\x85\x56\0\0", 0xe8, 0x380),
+        (0x7b56, b"\xe8\x85\x56\0\0", 0xe8, 0x400),
     ];
     let tables: &[(u32, u32, u32)] = &[
         (0x3b6c, 0x3b13, 0x200), // Music item count
@@ -49,7 +49,7 @@ pub(crate) fn apply(dll: &mut Vec<u8>) -> Result<()> {
     ]);
 
     // PE/COFF headers of this verified DLL. Append read/execute code and
-    // reserve 16 bytes in the existing zero-filled, writable .data section.
+    // reserve 24 bytes in the existing zero-filled, writable .data section.
     let pe = u32::from_le_bytes(dll[0x3c..0x40].try_into().unwrap()) as usize;
     let optional = pe + 24;
     let section = 0x2f8;
@@ -58,7 +58,7 @@ pub(crate) fn apply(dll: &mut Vec<u8>) -> Result<()> {
         || dll.get(pe + 6..pe + 8) != Some(&[6, 0])
         || dll.get(0x260..0x264) != Some(&0x54c30u32.to_le_bytes())
         || dll.get(optional + 56..optional + 60) != Some(&CODE_RVA.to_le_bytes())
-        || raw_size > 0x1000
+        || raw_size > 0x2000
     {
         return Err(Error::Bundle("unexpected Steam kit PE headers".into()));
     }
@@ -73,8 +73,9 @@ pub(crate) fn apply(dll: &mut Vec<u8>) -> Result<()> {
 
     dll[pe + 6..pe + 8].copy_from_slice(&7u16.to_le_bytes());
     dll[optional + 4..optional + 8].copy_from_slice(&(0x23c00 + raw_size).to_le_bytes());
-    dll[optional + 56..optional + 60].copy_from_slice(&(CODE_RVA + 0x1000).to_le_bytes());
-    dll[0x260..0x264].copy_from_slice(&0x54c40u32.to_le_bytes());
+    let image_size = CODE_RVA + (CODE.len() as u32).next_multiple_of(0x1000);
+    dll[optional + 56..optional + 60].copy_from_slice(&image_size.to_le_bytes());
+    dll[0x260..0x264].copy_from_slice(&0x54c48u32.to_le_bytes());
     dll[section..section + 8].copy_from_slice(b".spkfix\0");
     for (at, value) in [
         (8, CODE.len() as u32),

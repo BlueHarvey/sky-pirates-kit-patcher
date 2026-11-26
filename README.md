@@ -25,8 +25,13 @@ and command-line program both include the larger PS2 chest panel.
   entry. This also skips the special teleporter arrival for Shemhazai and
   Zeromus when you load a state.
 - On PS2 and Steam, **MORE → MUSIC PLAYER** is available in the field.
-  Choose a track or select **STOP MUSIC**. The game can change the music when
-  you enter another area. The Steam menu lists tracks by their in-game IDs.
+  A selected track follows you through rooms of the same named area, including
+  Rabanastre's streets, gates, and shops. Leaving the area ends the selection.
+  **NO MUSIC** on PS2 and **STOP MUSIC** on Steam keep the area quiet.
+  **REVERT TO ORIGINAL**, directly below that option, restores the default
+  music for the room you are in. You can pick a new track at any time. Music
+  choices apply to the current visit. The Steam menu lists tracks by their
+  in-game IDs.
 
 The PS2 tab uses the shorter ISO-copy instruction. Both tabs use the shorter
 installation completion message. The extra Omega/update paragraph has been
@@ -84,7 +89,7 @@ them. The final boot program is read back and hash-checked. See
    recognized and refused.
 3. Copies the image and verifies its v24 boot program after applying the
    base bundle (or directly for a v24 upgrade). It applies the embedded
-   renderer overlay, Omega warp fix and Music Player update. It writes the
+   renderer overlay, Omega warp fix and area Music Player update. It writes the
    final boot program and verifies its SHA-256 on read-back. If anything
    fails, its own half-written copy is removed.
 
@@ -159,6 +164,9 @@ the patcher offers the kit for exactly the builds the kit accepts.
 To rebuild the Steam update's embedded code with Clang and Python, run
 `python tools/tza_update.py bundles/tza-steam-v24-update.spku`. The extension
 uses the installed game's music and is applied only to the verified v24 kit.
+Regenerate the four PS2 Music Player overlays with
+`python tools/ps2_music.py --assembler <path to ee-as>` using the PS2DEV
+GNU assembler. Both patcher programs embed the generated overlays.
 
 ## Building
 
