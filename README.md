@@ -25,8 +25,11 @@ and command-line program both include the larger PS2 chest panel.
   entry. This also skips the special teleporter arrival for Shemhazai and
   Zeromus when you load a state.
 - On PS2 and Steam, **MORE → MUSIC PLAYER** is available in the field.
-  A selected track follows you through rooms of the same named area, including
-  Rabanastre's streets, gates, and shops. Leaving the area ends the selection.
+  A selected track keeps playing from its current position when you move
+  between rooms of the same named area, including Rabanastre's streets,
+  gates, and shops and Cerobi Steppe's field zones.
+  Room scripts that start their own music leave the selection in effect.
+  Leaving the area ends the selection.
   **NO MUSIC** on PS2 and **STOP MUSIC** on Steam keep the area quiet.
   **REVERT TO ORIGINAL**, directly below that option, restores the default
   music for the room you are in. You can pick a new track at any time. Music

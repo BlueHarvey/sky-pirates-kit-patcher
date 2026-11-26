@@ -331,6 +331,9 @@ pub fn inspect(path: &Path) -> Result<Disc> {
                 }
                 let mut restored = elf.clone();
                 let has_area_music = panel::AreaMusic::find(b)?.restore(&mut restored);
+                if !has_area_music {
+                    panel::AreaMusic::restore_previous(&mut restored, b)?;
+                }
                 if !omega::restore(&mut restored, b)? {
                     continue;
                 }
@@ -456,6 +459,7 @@ fn write_patched(
         let _ = omega::restore(&mut elf, bundle)?;
         let _ = music::restore(&mut elf, bundle)?;
         if let Some(p) = panel::find(bundle)? {
+            panel::AreaMusic::restore_previous(&mut elf, bundle)?;
             p.restore(&mut elf)?;
         }
     }

@@ -36,7 +36,7 @@ impl<'a> Panel<'a> {
         let base_sha = c.digest()?;
         let serial = c.string()?;
         let count = c.u32()?;
-        if count == 0 || count > 64 {
+        if count == 0 || count > 128 {
             return Err(Error::Bundle("invalid PS2 overlay run count".into()));
         }
         let mut changes = Vec::new();
@@ -121,8 +121,17 @@ impl<'a> Panel<'a> {
 pub(crate) struct AreaMusic(Panel<'static>);
 
 impl AreaMusic {
+    const PREVIOUS_REVISIONS: [&str; 2] = ["-area-music-r2.spkm", "-area-music-r1.spkm"];
+
     pub(crate) fn find(bundle: &Bundle) -> Result<Self> {
-        for (_, bytes) in super::embedded::EMBEDDED_PS2_MUSIC {
+        Self::find_revision(bundle, "-area-music.spkm")
+    }
+
+    fn find_revision(bundle: &Bundle, suffix: &str) -> Result<Self> {
+        for (name, bytes) in super::embedded::EMBEDDED_PS2_MUSIC {
+            if !name.ends_with(suffix) {
+                continue;
+            }
             let overlay = Panel::parse_overlay(bytes, b"SPKM")?;
             if overlay.kit_version == bundle.kit_version
                 && overlay.elf_size == bundle.elf_size as usize
@@ -133,6 +142,15 @@ impl AreaMusic {
             }
         }
         Err(Error::Bundle(format!("missing PS2 area music overlay for {}", bundle.serial)))
+    }
+
+    pub(crate) fn restore_previous(elf: &mut [u8], bundle: &Bundle) -> Result<()> {
+        for suffix in Self::PREVIOUS_REVISIONS {
+            if Self::find_revision(bundle, suffix)?.restore(elf) {
+                break;
+            }
+        }
+        Ok(())
     }
 
     /// Called after the complete base ELF is verified and the panel is applied.
@@ -177,6 +195,24 @@ pub(crate) fn find(bundle: &Bundle) -> Result<Option<Panel<'static>>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn area_music_revisions_are_readable_for_each_edition() {
+        for bundle in crate::current_bundles().unwrap() {
+            let current = AreaMusic::find(&bundle).unwrap();
+            for suffix in AreaMusic::PREVIOUS_REVISIONS {
+                let previous = AreaMusic::find_revision(&bundle, suffix).unwrap();
+                assert_eq!(current.0.base_sha, previous.0.base_sha);
+                assert_ne!(current.0.changes.len(), previous.0.changes.len());
+                let mut original = vec![0; previous.0.elf_size];
+                previous.0.write_bytes(&mut original, false);
+                let mut revised = original.clone();
+                previous.apply(&mut revised).unwrap();
+                AreaMusic::restore_previous(&mut revised, &bundle).unwrap();
+                assert_eq!(revised, original);
+            }
+        }
+    }
 
     fn fixture() -> (Vec<u8>, Vec<u8>) {
         let original: Vec<u8> = (0..64).collect();
