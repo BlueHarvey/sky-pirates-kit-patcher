@@ -386,11 +386,10 @@ pub fn patch(input: &Path, output: &Path, mut progress: impl FnMut(u64, u64)) ->
     let disc = inspect(input)?;
     let bundle = match disc.state {
         DiscState::Supported(b) | DiscState::Upgradeable(b) => b,
-        DiscState::AlreadyPatched(b) => {
-            return Err(Error::Refused(format!(
-                "this disc already has Sky Pirates Kit v{} ({}); use your original disc",
-                b.kit_version, b.name
-            )))
+        DiscState::AlreadyPatched(_) => {
+            return Err(Error::Refused(
+                "this disc already has Sky Pirates Kit; use your original disc".into(),
+            ));
         }
         DiscState::Unknown => {
             return Err(Error::Refused(format!(

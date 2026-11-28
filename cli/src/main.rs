@@ -48,8 +48,7 @@ fn main() -> ExitCode {
                         Err(e) => return fail(e),
                     };
                     println!(
-                        "Sky Pirates Kit v{:<3} {:<12} {}  ({} kit bytes{panel})",
-                        b.kit_version,
+                        "Sky Pirates Kit {:<12} {}  ({} kit bytes{panel})",
                         b.serial,
                         b.name,
                         b.changed_bytes()
@@ -57,8 +56,7 @@ fn main() -> ExitCode {
                 }
                 match pc.first() {
                     Some(b) => println!(
-                        "Sky Pirates Kit v{:<3} {:<12} {}  ({} game build(s), {} kit bytes)",
-                        b.kit_version,
+                        "Sky Pirates Kit {:<12} {}  ({} game build(s), {} kit bytes)",
                         "Steam",
                         b.name,
                         b.builds.len(),
@@ -87,12 +85,12 @@ fn main() -> ExitCode {
     };
     match &disc.state {
         DiscState::Supported(b) => println!(
-            "{}: {} — supported, Sky Pirates Kit v{} available",
-            disc.boot.name, b.name, b.kit_version
+            "{}: {} — supported, Sky Pirates Kit available",
+            disc.boot.name, b.name
         ),
         DiscState::Upgradeable(b) => println!(
-            "{}: {} — Sky Pirates Kit v{} found; update available",
-            disc.boot.name, b.name, b.kit_version
+            "{}: {} — Sky Pirates Kit found; update available",
+            disc.boot.name, b.name
         ),
         DiscState::AlreadyPatched(b) => {
             let panel = if disc.enlarged_chest_panel {
@@ -101,8 +99,8 @@ fn main() -> ExitCode {
                 ""
             };
             println!(
-                "{}: {} — already has Sky Pirates Kit v{}{panel}",
-                disc.boot.name, b.name, b.kit_version
+                "{}: {} — already has Sky Pirates Kit{panel}",
+                disc.boot.name, b.name
             )
         }
         DiscState::Unknown => println!(
@@ -144,9 +142,8 @@ fn main() -> ExitCode {
     match result {
         Ok(r) => {
             println!(
-                "done in {:.0} s: Sky Pirates Kit v{} installed and verified ({} kit bytes).",
+                "done in {:.0} s: Sky Pirates Kit installed and verified ({} kit bytes).",
                 start.elapsed().as_secs_f64(),
-                r.bundle.kit_version,
                 r.bundle.changed_bytes()
             );
             if r.enlarged_chest_panel {
@@ -214,10 +211,8 @@ fn steam_command(args: &[String]) -> ExitCode {
     };
     match &game.state {
         GameState::Supported(b, build) => println!(
-            "{}: {} build {build} -- supported, Sky Pirates Kit v{} available",
-            steam::PROGRAM,
-            b.name,
-            b.kit_version
+            "{}: {} build {build} -- supported, Sky Pirates Kit available",
+            steam::PROGRAM, b.name
         ),
         GameState::Unknown => println!(
             "{}: SHA-256 {} -- not a game build the kit was tested on",
@@ -226,19 +221,14 @@ fn steam_command(args: &[String]) -> ExitCode {
         ),
     }
     match &game.installed {
-        Some(i) => println!(
-            "installed: Sky Pirates Kit v{} ({} files)",
-            i.kit_version,
-            i.files.len()
-        ),
+        Some(i) => println!("installed: Sky Pirates Kit ({} files)", i.files.len()),
         None => println!("installed: no Sky Pirates Kit"),
     }
     match action {
         Some("--install") => match steam::install(&folder) {
             Ok(r) => {
                 println!(
-                    "Sky Pirates Kit v{} installed and verified in {}:",
-                    r.kit_version,
+                    "Sky Pirates Kit installed and verified in {}:",
                     r.folder.display()
                 );
                 for f in &r.files {
@@ -250,7 +240,7 @@ fn steam_command(args: &[String]) -> ExitCode {
         },
         Some(_) => match steam::uninstall(&folder) {
             Ok(r) => {
-                println!("Sky Pirates Kit v{} uninstalled:", r.kit_version);
+                println!("Sky Pirates Kit uninstalled:");
                 for f in &r.removed {
                     println!("  removed {}", shown(f));
                 }

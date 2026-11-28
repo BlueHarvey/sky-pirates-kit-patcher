@@ -81,7 +81,7 @@ impl<'a> Panel<'a> {
         let got: [u8; 32] = Sha256::digest(&*elf).into();
         if got != self.base_sha || !self.check_bytes(elf, false) {
             return Err(Error::Bundle(
-                "panel overlay does not match the verified v24 boot program".into(),
+                "panel overlay does not match the verified kit boot program".into(),
             ));
         }
         self.write_bytes(elf, true);
@@ -104,7 +104,7 @@ impl<'a> Panel<'a> {
     /// Identification must verify all edited and unedited bytes first.
     pub(crate) fn restore(&self, elf: &mut [u8]) -> Result<()> {
         if !self.is_applied(elf) {
-            return Err(Error::Bundle("not a verified enlarged v24 program".into()));
+            return Err(Error::Bundle("not a verified kit boot program with the larger panel".into()));
         }
         self.write_bytes(elf, false);
         Ok(())
@@ -187,7 +187,7 @@ pub(crate) fn find(bundle: &Bundle) -> Result<Option<Panel<'static>>> {
         }
     }
     Err(Error::Bundle(format!(
-        "missing v24 panel overlay for {}",
+        "missing panel overlay for {}",
         bundle.serial
     )))
 }

@@ -11,8 +11,6 @@ use tauri::ipc::Channel;
 
 #[derive(Serialize)]
 struct Edition {
-    kit_version: u16,
-    serial: String,
     name: String,
     panel_1_5x: bool,
 }
@@ -50,8 +48,6 @@ fn editions() -> Result<Vec<Edition>, String> {
         .map(|b| {
             let panel_1_5x = enlarged_panel_available(&b).map_err(|e| e.to_string())?;
             Ok(Edition {
-                kit_version: b.kit_version,
-                serial: b.serial,
                 name: b.name,
                 panel_1_5x,
             })
@@ -141,8 +137,6 @@ struct SteamView {
     /// "supported" or "unknown".
     state: &'static str,
     name: String,
-    build: String,
-    kit_version: u16,
     /// Kit version in the install record; 0 when the kit is not installed.
     installed: u16,
 }
@@ -156,8 +150,6 @@ fn steam_edition() -> Result<Option<Edition>, String> {
         .into_iter()
         .next()
         .map(|b| Edition {
-            kit_version: b.kit_version,
-            serial: format!("{} build(s)", b.builds.len()),
             name: b.name,
             panel_1_5x: false,
         }))
@@ -180,17 +172,15 @@ async fn steam_find() -> Result<Vec<String>, String> {
 async fn steam_identify(path: String) -> Result<SteamView, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let game = steam::inspect(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
-        let (state, name, build, kit_version) = match &game.state {
-            GameState::Supported(b, l) => ("supported", b.name.clone(), l.clone(), b.kit_version),
-            GameState::Unknown => ("unknown", String::new(), String::new(), 0),
+        let (state, name) = match &game.state {
+            GameState::Supported(b, _) => ("supported", b.name.clone()),
+            GameState::Unknown => ("unknown", String::new()),
         };
         Ok(SteamView {
             folder: game.folder.to_string_lossy().to_string(),
             program_sha: hex(&game.program_sha),
             state,
             name,
-            build,
-            kit_version,
             installed: game.installed.map_or(0, |i| i.kit_version),
         })
     })
@@ -213,8 +203,7 @@ async fn steam_uninstall(path: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let r = steam::uninstall(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
         let mut m = format!(
-            "Done: Sky Pirates Kit v{} uninstalled ({} files removed).",
-            r.kit_version,
+            "Done: Sky Pirates Kit uninstalled ({} files removed).",
             r.removed.len()
         );
         if !r.kept.is_empty() {

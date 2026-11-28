@@ -8,7 +8,7 @@ const CODE_FILE_OFFSET: usize = 0x37600;
 
 pub(crate) fn apply(dll: &mut Vec<u8>) -> Result<()> {
     if dll.len() != CODE_FILE_OFFSET {
-        return Err(Error::Bundle("unexpected v24 Steam kit size".into()));
+        return Err(Error::Bundle("unexpected Steam kit size".into()));
     }
 
     const TEXT_RVA: u32 = 0x1000;

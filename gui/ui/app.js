@@ -2,6 +2,7 @@ const { invoke, Channel } = window.__TAURI__.core;
 const dialog = window.__TAURI__.dialog;
 
 const $ = (id) => document.getElementById(id);
+const displayDiscName = (name) => name.replace(/, v\d+(?:\.\d+)+(?=,|\))/g, "");
 let input = null;
 let output = null;
 let busy = false;
@@ -42,20 +43,21 @@ async function chooseInput() {
   try {
     const d = await invoke("identify", { path: input });
     const badge = $("badge");
+    const name = displayDiscName(d.name);
     badge.className = "badge " + d.state;
     if (d.state === "supported" || d.state === "upgrade") {
       badge.className = "badge supported";
       badge.textContent = d.state === "upgrade" ? "Upgrade available" : "Supported";
       $("install").textContent = d.state === "upgrade" ? "Update Sky Pirates Kit" : "Install Sky Pirates Kit";
       $("disc-text").textContent = d.state === "upgrade"
-        ? `${d.name} — updates Sky Pirates Kit`
-        : `${d.name} — installs Sky Pirates Kit`;
+        ? `${name} — updates Sky Pirates Kit`
+        : `${name} — installs Sky Pirates Kit`;
       output = d.suggested_output;
       showPath("output-path", output);
       setMessage("");
     } else if (d.state === "patched") {
       badge.textContent = "Already patched";
-      $("disc-text").textContent = `${d.name} — already has Sky Pirates Kit`;
+      $("disc-text").textContent = `${name} — already has Sky Pirates Kit`;
       setMessage("");
     } else {
       badge.textContent = "Not supported";
@@ -108,13 +110,13 @@ async function listEditions() {
     $("editions").innerHTML = "";
     for (const e of list) {
       const li = document.createElement("li");
-      li.textContent = `${e.name} — Sky Pirates Kit v${e.kit_version}` + (e.panel_1_5x ? ", 1.5× chest panel" : "");
+      li.textContent = `${displayDiscName(e.name)} — Sky Pirates Kit` + (e.panel_1_5x ? ", 1.5× chest panel" : "");
       $("editions").appendChild(li);
     }
     const pc = await invoke("steam_edition");
     const li = document.createElement("li");
     li.textContent = pc
-      ? `${pc.name} — Sky Pirates Kit v${pc.kit_version} (${pc.serial})`
+      ? `${pc.name} — Sky Pirates Kit`
       : "FINAL FANTASY XII THE ZODIAC AGE (Steam) — no supported game version yet";
     $("editions").appendChild(li);
   } catch (e) {
@@ -154,11 +156,11 @@ async function steamIdentify(folder) {
     if (s.installed !== 0) {
       badge.className = "badge patched";
       badge.textContent = "Kit installed";
-      text = `Sky Pirates Kit v${s.installed} is installed in this game folder.`;
+      text = "Sky Pirates Kit is installed in this game folder.";
     } else if (s.state === "supported") {
       badge.className = "badge supported";
       badge.textContent = "Supported";
-      text = `${s.name}, build ${s.build} — installs Sky Pirates Kit v${s.kit_version}`;
+      text = `${s.name} — installs Sky Pirates Kit`;
     } else {
       badge.className = "badge unknown";
       badge.textContent = "Not supported yet";

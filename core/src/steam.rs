@@ -127,7 +127,7 @@ pub fn pc_bundles() -> Result<Vec<PcBundle>> {
                 .files
                 .iter_mut()
                 .find(|(path, _)| path == "SkyPiratesKit/SkyPiratesKit.dll")
-                .ok_or_else(|| Error::Bundle("v24 Steam kit DLL missing".into()))?;
+                .ok_or_else(|| Error::Bundle("Steam kit DLL missing".into()))?;
             crate::tza_update::apply(dll)?;
         }
     }
@@ -278,11 +278,10 @@ fn write_all(folder: &Path, bundle: &PcBundle, written: &mut Vec<PathBuf>, made:
 
 pub fn install_with(chosen: &Path, bundles: &[PcBundle]) -> Result<InstallReport> {
     let game = inspect_with(chosen, bundles)?;
-    if let Some(i) = &game.installed {
-        return Err(Error::Refused(format!(
-            "Sky Pirates Kit v{} is already installed in this game folder; uninstall it first",
-            i.kit_version
-        )));
+    if game.installed.is_some() {
+        return Err(Error::Refused(
+            "Sky Pirates Kit is already installed in this game folder; uninstall it first".into(),
+        ));
     }
     let (bundle, build) = match game.state {
         GameState::Supported(b, l) => (b, l),

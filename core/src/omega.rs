@@ -70,11 +70,11 @@ pub(crate) fn steam(bundle: &mut crate::steam::PcBundle) -> Result<()> {
         .files
         .iter_mut()
         .find(|(p, _)| p == "SkyPiratesKit/SkyPiratesKit.dll")
-        .ok_or_else(|| Error::Bundle("v24 Steam kit DLL missing".into()))?;
+        .ok_or_else(|| Error::Bundle("Steam kit DLL missing".into()))?;
     let sha: [u8; 32] = Sha256::digest(&*dll).into();
     if sha != STEAM_BASE_SHA || dll.get(STEAM_SITE..STEAM_SITE + 2) != Some(OLD.as_slice()) {
         return Err(Error::Bundle(
-            "unknown v24 Steam kit DLL; Omega fix refused".into(),
+            "unrecognized Steam kit DLL; Omega fix refused".into(),
         ));
     }
     dll[STEAM_SITE..STEAM_SITE + 2].copy_from_slice(&NEW);
