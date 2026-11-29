@@ -289,13 +289,14 @@ def overlay(bundle):
     return encode_overlay(bundle, original, revised, b"SPKP")
 
 
-def encode_overlay(bundle, original, revised, magic):
+def encode_overlay(bundle, original, revised, magic, join_gap=0):
     runs = []
     for off in range(0, len(original), 4):
         if original[off:off+4] != revised[off:off+4]:
-            if runs and runs[-1][0]+len(runs[-1][1]) == off:
+            if runs and off - (runs[-1][0] + len(runs[-1][1])) <= join_gap:
                 start, old, new = runs[-1]
-                runs[-1] = start, old+original[off:off+4], new+revised[off:off+4]
+                end = start + len(old)
+                runs[-1] = start, old+original[end:off+4], new+revised[end:off+4]
             else:
                 runs.append((off, original[off:off+4], revised[off:off+4]))
     serial = bundle.serial.encode("utf-8")

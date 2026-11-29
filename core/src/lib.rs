@@ -330,6 +330,10 @@ pub fn inspect(path: &Path) -> Result<Disc> {
                     break;
                 }
                 let mut restored = elf.clone();
+                let has_tracker = panel::find_tracker(b)?.restore_extension(&mut restored);
+                if !has_tracker {
+                    panel::restore_previous_tracker(&mut restored, b)?;
+                }
                 let has_area_music = panel::AreaMusic::find(b)?.restore(&mut restored);
                 if !has_area_music {
                     panel::AreaMusic::restore_previous(&mut restored, b)?;
@@ -339,7 +343,7 @@ pub fn inspect(path: &Path) -> Result<Disc> {
                 }
                 if p.is_applied(&restored) {
                     enlarged_chest_panel = true;
-                    state = if has_area_music {
+                    state = if has_tracker && has_area_music {
                         DiscState::AlreadyPatched(b.clone())
                     } else {
                         DiscState::Upgradeable(b.clone())
@@ -458,7 +462,12 @@ fn write_patched(
         let _ = omega::restore(&mut elf, bundle)?;
         let _ = music::restore(&mut elf, bundle)?;
         if let Some(p) = panel::find(bundle)? {
-            panel::AreaMusic::restore_previous(&mut elf, bundle)?;
+            if !panel::find_tracker(bundle)?.restore_extension(&mut elf) {
+                panel::restore_previous_tracker(&mut elf, bundle)?;
+            }
+            if !panel::AreaMusic::find(bundle)?.restore(&mut elf) {
+                panel::AreaMusic::restore_previous(&mut elf, bundle)?;
+            }
             p.restore(&mut elf)?;
         }
     }
@@ -477,6 +486,7 @@ fn write_patched(
     omega::apply(&mut elf, bundle)?;
     if overlay.is_some() {
         panel::AreaMusic::find(bundle)?.apply(&mut elf)?;
+        panel::find_tracker(bundle)?.apply_extension(&mut elf)?;
     }
     let expected: [u8; 32] = Sha256::digest(&elf).into();
     dst.seek(SeekFrom::Start(boot.offset))?;

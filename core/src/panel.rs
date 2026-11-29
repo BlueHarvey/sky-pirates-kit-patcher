@@ -116,6 +116,23 @@ impl<'a> Panel<'a> {
             elf[change.offset..change.offset + bytes.len()].copy_from_slice(bytes);
         }
     }
+
+    // Extension signatures describe an already verified base plus earlier overlays.
+    pub(crate) fn apply_extension(&self, elf: &mut [u8]) -> Result<()> {
+        if !self.check_bytes(elf, false) {
+            return Err(Error::Bundle("PS2 extension signatures do not match".into()));
+        }
+        self.write_bytes(elf, true);
+        Ok(())
+    }
+
+    pub(crate) fn restore_extension(&self, elf: &mut [u8]) -> bool {
+        if !self.check_bytes(elf, true) {
+            return false;
+        }
+        self.write_bytes(elf, false);
+        true
+    }
 }
 
 pub(crate) struct AreaMusic(Panel<'static>);
@@ -155,21 +172,47 @@ impl AreaMusic {
 
     /// Called after the complete base ELF is verified and the panel is applied.
     pub(crate) fn apply(&self, elf: &mut [u8]) -> Result<()> {
-        if !self.0.check_bytes(elf, false) {
-            return Err(Error::Bundle("PS2 area music signatures do not match".into()));
-        }
-        self.0.write_bytes(elf, true);
-        Ok(())
+        self.0.apply_extension(elf)
     }
 
     /// The caller still verifies the whole ELF after removing all overlays.
     pub(crate) fn restore(&self, elf: &mut [u8]) -> bool {
-        if !self.0.check_bytes(elf, true) {
-            return false;
-        }
-        self.0.write_bytes(elf, false);
-        true
+        self.0.restore_extension(elf)
     }
+}
+
+pub(crate) fn find_tracker(bundle: &Bundle) -> Result<Panel<'static>> {
+    find_tracker_revision(bundle, "-rare-game.spkr")
+}
+
+const PREVIOUS_TRACKER_REVISIONS: [&str; 4] = [
+    "-rare-game-r4.spkr", "-rare-game-r3.spkr", "-rare-game-r2.spkr", "-rare-game-r1.spkr",
+];
+
+pub(crate) fn restore_previous_tracker(elf: &mut [u8], bundle: &Bundle) -> Result<()> {
+    for suffix in PREVIOUS_TRACKER_REVISIONS {
+        if find_tracker_revision(bundle, suffix)?.restore_extension(elf) {
+            break;
+        }
+    }
+    Ok(())
+}
+
+fn find_tracker_revision(bundle: &Bundle, suffix: &str) -> Result<Panel<'static>> {
+    for (name, bytes) in super::embedded::EMBEDDED_PS2_TRACKER {
+        if !name.ends_with(suffix) {
+            continue;
+        }
+        let overlay = Panel::parse_overlay(bytes, b"SPKR")?;
+        if overlay.kit_version == bundle.kit_version
+            && overlay.elf_size == bundle.elf_size as usize
+            && overlay.base_sha == bundle.patched_elf_sha
+            && overlay.serial == bundle.serial
+        {
+            return Ok(overlay);
+        }
+    }
+    Err(Error::Bundle(format!("missing PS2 rare game tracker for {}", bundle.serial)))
 }
 
 pub(crate) fn find(bundle: &Bundle) -> Result<Option<Panel<'static>>> {
@@ -195,6 +238,33 @@ pub(crate) fn find(bundle: &Bundle) -> Result<Option<Panel<'static>>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tracker_overlays_validate_and_round_trip_on_all_discs() {
+        for bundle in crate::current_bundles().unwrap() {
+            let overlay = find_tracker(&bundle).unwrap();
+            let older = PREVIOUS_TRACKER_REVISIONS
+                .map(|suffix| find_tracker_revision(&bundle, suffix).unwrap());
+            let mut previous = vec![0; bundle.elf_size as usize];
+            for revision in &older {
+                revision.write_bytes(&mut previous, false);
+            }
+            overlay.write_bytes(&mut previous, false);
+            let mut elf = previous.clone();
+            for revision in older {
+                revision.apply_extension(&mut elf).unwrap();
+                assert!(!overlay.restore_extension(&mut elf));
+                restore_previous_tracker(&mut elf, &bundle).unwrap();
+                assert_eq!(elf, previous);
+            }
+
+            overlay.apply_extension(&mut elf).unwrap();
+            assert_ne!(elf, previous);
+            assert!(overlay.apply_extension(&mut elf).is_err());
+            assert!(overlay.restore_extension(&mut elf));
+            assert_eq!(elf, previous);
+        }
+    }
 
     #[test]
     fn area_music_revisions_are_readable_for_each_edition() {

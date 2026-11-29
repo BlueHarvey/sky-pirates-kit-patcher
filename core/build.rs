@@ -38,6 +38,7 @@ fn main() {
     let mut pc = bundles(&dir, "spkw");
     let mut panels = bundles(&dir, "spkp");
     let music = bundles(&dir, "spkm");
+    let tracker = bundles(&dir, "spkr");
     println!("cargo:rerun-if-env-changed=SPK_TEST_BUNDLES");
     if let Ok(extra) = env::var("SPK_TEST_BUNDLES") {
         ps2.extend(bundles(Path::new(&extra), "spkb"));
@@ -47,7 +48,8 @@ fn main() {
     let code = table("EMBEDDED", &ps2)
         + &table("EMBEDDED_PC", &pc)
         + &table("EMBEDDED_PS2_PANEL", &panels)
-        + &table("EMBEDDED_PS2_MUSIC", &music);
+        + &table("EMBEDDED_PS2_MUSIC", &music)
+        + &table("EMBEDDED_PS2_TRACKER", &tracker);
     fs::write(
         Path::new(&env::var("OUT_DIR").unwrap()).join("bundles.rs"),
         code,

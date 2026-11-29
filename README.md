@@ -21,6 +21,22 @@ and command-line program both include the larger PS2 chest panel.
 
 ## New in v0.12
 
+- **Rare Game Tracker** appears in **Walk of Stolen Truths** for Crypt Bunny
+  and **Sun-dappled Path** for Spee. It shows the spawn requirement, progress
+  and the game's recorded roll result. Gold marks the possible spawn points
+  on a north-up zone map. Green shows the enemy's position once the game
+  supplies it. The tracker shares the in-game panel with **CHEST CONTENTS
+  TRACK**. Turn chest tracking off to see the Rare Game Tracker in those
+  two zones. This works on all four supported PS2 editions and Steam.
+- The Rare Game Tracker's **ROLL** column uses the same RNG predictor as
+  the chest panel. **+0** is the next draw, and **+1** through **+3** are
+  the following draws. Green values are below the spawn cutoff (20 for
+  Crypt Bunny or 15 for Spee). Combat and other game events can use draws
+  before the spawn check. **SPAWN ROLL PASSED** shows the game's result.
+- **CHEST CONTENTS TRACK** shows the next four enemy-loot rolls (00–99%)
+  in a **DROP** column on the right. The highlighted **+0** row is the next
+  draw. These use the same RNG as Crypt Bunny's spawn location. The game can
+  consume other draws before checking a drop.
 - On Steam, **LOAD STATE** places the party at the saved position during area
   entry. This also skips the special teleporter arrival for Shemhazai and
   Zeromus when you load a state.
@@ -59,13 +75,13 @@ The regular patcher now installs the **1.5× CHEST CONTENTS TRACK panel** on
 all four PS2 editions, including its text and the Japanese item-name glyphs.
 No separate panel installer or Python runtime is needed.
 
-| PS2 edition | Previous panel | v0.10 panel |
+| PS2 edition | Original panel | Panel with DROP column |
 |---|---|---|
-| USA, Germany | 196 × 51 | **294 × 77** |
-| Japan/Korea, IZJS | 196 × 71 | **294 × 107** |
+| USA, Germany | 196 × 51 | **348 × 77** |
+| Japan/Korea, IZJS | 196 × 71 | **348 × 107** |
 
-The half pixel of height is rounded up. The right margin, visibility rules,
-RNG and chest-prediction logic are retained. The Steam panel size is unchanged.
+The half pixel of height is rounded up. The Steam chest panel is 232 logical
+pixels wide, including the DROP column.
 
 Choose an original image to install the kit, or an existing **Kit v24** image
 to install the latest updates. Both paths write a new copy. Images enlarged by
@@ -170,6 +186,11 @@ uses the installed game's music and is applied only to the verified v24 kit.
 Regenerate the four PS2 Music Player overlays with
 `python tools/ps2_music.py --assembler <path to ee-as>` using the PS2DEV
 GNU assembler. Both patcher programs embed the generated overlays.
+
+Regenerate the PS2 and Steam Rare Game Tracker overlays with
+`python tools/rare_game.py --zig <path to zig>` using Zig 0.15.2.
+`python -m unittest discover -s tools -p test_rare_game.py -v` exercises the
+compiled tracker routines with Unicorn on all five supported builds.
 
 ## Building
 
