@@ -1,11 +1,9 @@
-//! The Steam version of FINAL FANTASY XII THE ZODIAC AGE (Windows x64).
+//! The Steam and GOG versions of FINAL FANTASY XII THE ZODIAC AGE (Windows x64).
 //!
-//! Unlike a disc image the Steam game is changed in place, so this module
+//! Unlike a disc image the PC game is changed in place, so this module
 //! adds exactly the kit's files and takes exactly those away again:
 //!
-//! - The game folder is the one Steam installs (`steamapps\common\FINAL
-//!   FANTASY XII THE ZODIAC AGE`); the program is `x64\FFXII_TZA.exe`. Either
-//!   of the two folders may be chosen.
+//! - Choose the game folder or its `x64` subfolder containing `FFXII_TZA.exe`.
 //! - A build of the game is recognised by the SHA-256 of FFXII_TZA.exe. A PC
 //!   bundle (`.spkw`) lists the builds its kit was tested on and holds the
 //!   kit's files: the loader `dinput8.dll` and `SkyPiratesKit\SkyPiratesKit.dll`.
@@ -26,6 +24,7 @@ use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 pub const STEAM_APP_ID: u32 = 595520;
+const GOG_GAME_ID: &str = "1103209100";
 pub const PROGRAM: &str = "FFXII_TZA.exe";
 pub const DEFAULT_INSTALL_DIR: &str = "FINAL FANTASY XII THE ZODIAC AGE";
 pub const KIT_FOLDER: &str = "SkyPiratesKit";
@@ -38,7 +37,7 @@ pub const KIT_WRITES: &[&str] = &[
     "SkyPiratesKit/settings.txt",
 ];
 
-/// One kit release for the Steam game.
+/// One kit release for the PC game.
 #[derive(Clone, Debug)]
 pub struct PcBundle {
     pub file: String,
@@ -109,6 +108,22 @@ impl PcBundle {
         self.files.iter().map(|(_, b)| b.len()).sum()
     }
 
+    /// GOG v2 ships the exact Steam 1.0.4.0 program. Store metadata is used
+    /// for display only. The program hash determines support for both.
+    pub fn display_name(&self, x64: Option<&Path>) -> String {
+        if self.file != "tza-steam-v24.spkw" {
+            return self.name.clone();
+        }
+        let store = match x64 {
+            Some(dir) if dir.parent().is_some_and(|root| {
+                root.join(format!("goggame-{GOG_GAME_ID}.info")).is_file()
+            }) || dir.join("Galaxy64.dll").is_file() => "GOG",
+            Some(dir) if dir.join("steam_api64.dll").is_file() => "Steam",
+            _ => "Steam & GOG",
+        };
+        format!("{DEFAULT_INSTALL_DIR} ({store})")
+    }
+
     fn build_of(&self, sha: &[u8; 32]) -> Option<&str> {
         self.builds.iter().find(|(s, _)| s == sha).map(|(_, l)| l.as_str())
     }
@@ -144,8 +159,7 @@ pub fn program_folder(chosen: &Path) -> Result<PathBuf> {
         }
     }
     Err(Error::Refused(format!(
-        "no x64\\{PROGRAM} in {}: choose the folder Steam installed the game in \
-         (in Steam: right-click the game, Manage, Browse local files)",
+        "no x64\\{PROGRAM} in {}: choose the Steam or GOG game folder or its x64 subfolder",
         chosen.display()
     )))
 }
@@ -495,6 +509,41 @@ pub fn find_games() -> Vec<PathBuf> {
     find_games_in(&steam_folders())
 }
 
+fn gog_games_in(candidates: &[PathBuf]) -> Vec<PathBuf> {
+    let mut games = Vec::<PathBuf>::new();
+    for game in candidates {
+        if game.join("x64").join(PROGRAM).is_file()
+            && !games.iter().any(|existing| same_folder(existing, game))
+        {
+            games.push(game.clone());
+        }
+    }
+    games
+}
+
+/// GOG offline installers and Galaxy register the game path under its product ID.
+pub fn find_gog_games() -> Vec<PathBuf> {
+    #[cfg(windows)]
+    {
+        let mut candidates = Vec::new();
+        for key in [r"SOFTWARE\WOW6432Node\GOG.com\Games", r"SOFTWARE\GOG.com\Games"] {
+            let game_key = format!(r"{key}\{GOG_GAME_ID}");
+            if let Some(path) = registry::string(registry::HKLM, &game_key, "path") {
+                if Path::new(&path).is_absolute() {
+                    candidates.push(PathBuf::from(path));
+                }
+            }
+        }
+        candidates.push(Path::new(r"C:\GOG Games").join(DEFAULT_INSTALL_DIR));
+        if let Some(programs) = std::env::var_os("ProgramFiles(x86)") {
+            candidates.push(PathBuf::from(programs).join(r"GOG Galaxy\Games").join(DEFAULT_INSTALL_DIR));
+        }
+        gog_games_in(&candidates)
+    }
+    #[cfg(not(windows))]
+    Vec::new()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -691,6 +740,29 @@ mod tests {
         assert!(uninstall(&root).is_err());
         assert_eq!(listing(&root), before);
         fs::remove_dir_all(&root).unwrap();
+    }
+
+    #[test]
+    fn gog_discovery_preserves_priority_and_support_still_requires_an_exact_hash() {
+        let root = scratch("gog");
+        let custom = root.join("Custom library").join(DEFAULT_INSTALL_DIR);
+        let default = root.join("GOG Games").join(DEFAULT_INSTALL_DIR);
+        for folder in [&custom, &default] {
+            fs::create_dir_all(folder.join("x64")).unwrap();
+            fs::write(folder.join("x64").join(PROGRAM), b"unknown build").unwrap();
+        }
+        let found = gog_games_in(&[root.clone(), custom.clone(), default.clone(), custom.clone()]);
+        assert_eq!(found, [custom.clone(), default]);
+        let x64 = custom.join("x64");
+        fs::write(custom.join("goggame-1103209100.info"), b"{}").unwrap();
+        fs::write(x64.join("steam_api64.dll"), b"GOG compatibility DLL").unwrap();
+        let bundles = pc_bundles().unwrap();
+        let bundle = bundles.iter().find(|b| b.file == "tza-steam-v24.spkw").unwrap();
+        assert_eq!(bundle.display_name(Some(&x64)), format!("{DEFAULT_INSTALL_DIR} (GOG)"));
+        assert!(matches!(inspect_with(&custom, &bundles).unwrap().state, GameState::Unknown));
+        assert!(install_with(&x64, &bundles).is_err());
+        assert!(!x64.join("dinput8.dll").exists());
+        fs::remove_dir_all(root).unwrap();
     }
 
     #[test]

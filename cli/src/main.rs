@@ -4,8 +4,7 @@
 //!   sky-pirates-kit-patcher-cli --list
 //!   sky-pirates-kit-patcher-cli <disc.iso>                       (identify only)
 //!   sky-pirates-kit-patcher-cli <disc.iso> --patch [output.iso]  (patch a copy)
-//!   sky-pirates-kit-patcher-cli --steam [folder] [--install | --uninstall]
-//!                                (the Steam version of The Zodiac Age)
+//!   sky-pirates-kit-patcher-cli (--steam | --gog) [folder] [--install | --uninstall]
 
 use spk_core::steam::{self, GameState};
 use spk_core::{
@@ -22,11 +21,10 @@ fn usage() {
         "Sky Pirates Kit patcher {}\n\n\
          usage:\n  sky-pirates-kit-patcher-cli --list\n  sky-pirates-kit-patcher-cli <disc.iso>                        identify the disc\n  \
          sky-pirates-kit-patcher-cli <disc.iso> --patch [output.iso]   write a patched copy\n  \
-         sky-pirates-kit-patcher-cli --steam                           find the Steam game (The Zodiac Age)\n  \
-         sky-pirates-kit-patcher-cli --steam <game folder>             identify it\n  \
-         sky-pirates-kit-patcher-cli --steam <game folder> --install   add the kit's files\n  \
-         sky-pirates-kit-patcher-cli --steam <game folder> --uninstall remove them again\n\n\
-         Your original disc image is never modified. In the Steam game folder only the kit's\n\
+         sky-pirates-kit-patcher-cli --steam [game folder] [--install | --uninstall]\n  \
+         sky-pirates-kit-patcher-cli --gog   [game folder] [--install | --uninstall]\n\n\
+         Omit the folder to find The Zodiac Age in the selected store. Omit the action to identify it.\n\
+         Your original disc image is never modified. In the PC game folder only the kit's\n\
          own files are added and removed.",
         env!("CARGO_PKG_VERSION")
     );
@@ -57,12 +55,12 @@ fn main() -> ExitCode {
                 match pc.first() {
                     Some(b) => println!(
                         "Sky Pirates Kit {:<12} {}  ({} game build(s), {} kit bytes)",
-                        "Steam",
-                        b.name,
+                        "PC",
+                        b.display_name(None),
                         b.builds.len(),
                         b.bytes()
                     ),
-                    None => println!("Steam version (The Zodiac Age): no supported game build yet"),
+                    None => println!("PC (Steam & GOG): no supported game build yet"),
                 }
                 return ExitCode::SUCCESS;
             }
@@ -72,8 +70,8 @@ fn main() -> ExitCode {
             }
         }
     }
-    if args[0] == "--steam" {
-        return steam_command(&args[1..]);
+    if matches!(args[0].as_str(), "--steam" | "--gog") {
+        return pc_command(&args[0], &args[1..]);
     }
     let input = PathBuf::from(&args[0]);
     let disc = match inspect(&input) {
@@ -175,8 +173,8 @@ fn shown(rel: &str) -> String {
     rel.replace('/', "\\")
 }
 
-/// The Steam version: find the game folder, identify it, install or uninstall.
-fn steam_command(args: &[String]) -> ExitCode {
+/// Find the requested PC edition or use a manually selected game folder.
+fn pc_command(store: &str, args: &[String]) -> ExitCode {
     let action = args
         .iter()
         .find(|a| *a == "--install" || *a == "--uninstall")
@@ -193,14 +191,20 @@ fn steam_command(args: &[String]) -> ExitCode {
     let folder = match named.first() {
         Some(f) => PathBuf::from(f),
         None => {
-            let found = steam::find_games();
+            let (name, found) = match store {
+                "--gog" => ("GOG", steam::find_gog_games()),
+                _ => ("Steam", steam::find_games()),
+            };
             if found.is_empty() {
-                println!("Steam has no FINAL FANTASY XII THE ZODIAC AGE folder on this PC; name the game folder:");
-                println!("  sky-pirates-kit-patcher-cli --steam <game folder>");
+                println!("Could not find The Zodiac Age for {name}. Specify the game folder:");
+                println!("  sky-pirates-kit-patcher-cli {store} <game folder>");
                 return ExitCode::FAILURE;
             }
             for f in &found {
                 println!("found {}", f.display());
+            }
+            if found.len() > 1 && action.is_some() {
+                return fail(format!("multiple {name} installations found. Specify the game folder"));
             }
             found[0].clone()
         }
@@ -212,7 +216,7 @@ fn steam_command(args: &[String]) -> ExitCode {
     match &game.state {
         GameState::Supported(b, build) => println!(
             "{}: {} build {build} -- supported, Sky Pirates Kit available",
-            steam::PROGRAM, b.name
+            steam::PROGRAM, b.display_name(Some(&game.folder))
         ),
         GameState::Unknown => println!(
             "{}: SHA-256 {} -- not a game build the kit was tested on",

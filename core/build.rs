@@ -1,5 +1,5 @@
-//! Embeds every `bundles/*.spkb` (PS2 discs) and `bundles/*.spkw` (the Steam
-//! game) file into the library. A test build may add the bundles of the
+//! Embeds every `bundles/*.spkb` (PS2 discs) and `bundles/*.spkw` (PC)
+//! file into the library. A test build may add the bundles of the
 //! folder named by SPK_TEST_BUNDLES; release builds never set it.
 use std::{env, fs, path::Path, path::PathBuf};
 

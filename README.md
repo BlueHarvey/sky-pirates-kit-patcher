@@ -1,25 +1,41 @@
 # Sky Pirates Kit Patcher
 
-Installs the Sky Pirates Kit into a **copy** of your own Final Fantasy XII PS2
-disc image (the original file is never changed), or into the Steam version of
-FINAL FANTASY XII THE ZODIAC AGE (only the kit's own files are added, and
-uninstall removes exactly those). Written in Rust; the window app uses Tauri.
+Install the Sky Pirates Kit in a **copy** of your own Final Fantasy XII PS2
+disc image or in FINAL FANTASY XII THE ZODIAC AGE on **Steam or GOG**.
+The PC installer adds the kit's files alongside the game and supports uninstall.
 
 | Program | What it is |
 |---|---|
-| `sky-pirates-kit-patcher` | Window app with two tabs. PS2 disc image: choose your `.iso`, see what it is, write a patched copy. Steam: find or choose the game folder, install or uninstall. |
-| `sky-pirates-kit-patcher-cli` | Command line: `--list`, `<disc.iso>` (identify), `<disc.iso> --patch [output.iso]`, `--steam [game folder] [--install \| --uninstall]`. |
+| `sky-pirates-kit-patcher` | Window app. Choose a PS2 ISO to write a patched copy, or find a Steam or GOG game folder to install or uninstall the kit. |
+| `sky-pirates-kit-patcher-cli` | Command line. Use `--list`, `<disc.iso>` (identify), `<disc.iso> --patch [output.iso]`, `--steam`, or `--gog`. |
 
 ## Download
 
-Windows programs are attached to each GitHub release. Patcher v0.12 installs
-Sky Pirates Kit v24 on all four supported discs below and on the Steam version
+Windows programs are attached to each GitHub release. Patcher v0.14 installs
+Sky Pirates Kit v24 on all four supported discs below and on Steam and GOG
 (FFXII_TZA.exe 1.0.4.0). The window app uses the Microsoft Edge WebView2
-runtime, which Windows 10 and 11 already include. The patcher version (0.12)
+runtime, which Windows 10 and 11 already include. The patcher version (0.14)
 and the kit version (v24) are numbered separately. The regular window app
 and command-line program both include the larger PS2 chest panel.
 
-## New in v0.12
+## New in v0.14
+
+Close the game, open **The Zodiac Age (Steam & GOG)**, and select **Find GOG**
+or **Find Steam**. Check the displayed folder and click **Install Sky Pirates Kit**.
+Use **Choose folder…** for a custom installation. Once you're in the field,
+press **F8** to open the kit.
+
+The command-line patcher accepts `--gog` and `--steam`. Without an action it
+identifies the game and reports the current installation. You can also pass
+the game folder or its `x64` subfolder explicitly.
+
+```powershell
+.\sky-pirates-kit-patcher-cli.exe --gog
+.\sky-pirates-kit-patcher-cli.exe --gog --install
+.\sky-pirates-kit-patcher-cli.exe --gog "C:\GOG Games\FINAL FANTASY XII THE ZODIAC AGE" --uninstall
+```
+
+## Since v0.12
 
 - **Rare Game Tracker** appears in **Walk of Stolen Truths** for Crypt Bunny
   and **Sun-dappled Path** for Spee. It shows the spawn requirement, progress
@@ -138,19 +154,23 @@ v21) is IZJS only. Other discs (other regions, the USA demo) are reported as
 unknown. Images carrying v19, v20, v22, v23 or v24 are recognized; v24 can be upgraded,
 while older kits require your original image.
 
-## Steam version (The Zodiac Age)
+## PC versions (The Zodiac Age)
 
 | Game | Program | Kit |
 |---|---|---|
 | FINAL FANTASY XII THE ZODIAC AGE (Steam), 1.0.4.0 | `x64\FFXII_TZA.exe`, SHA-256 `73461d08…` | v24 |
+| FINAL FANTASY XII THE ZODIAC AGE (GOG), 1.0.4.0 GOG v2 | `x64\FFXII_TZA.exe`, SHA-256 `73461d08…` | v24 |
 
-The kit brings the PS2 kit's menu and features to the Steam game: F8, or
+The two stores ship the same executable for these builds. Both use the same
+verified PC kit, whose startup log identifies this shared build as Steam.
+
+The kit brings the PS2 kit's menu and features to PC. F8, or
 LB + LT + RB + D-pad Right on a controller, opens it in the field. SAVE STATE
 / LOAD STATE, SAVE GAME / LOAD GAME (the game's own save screen, anywhere),
 GIL / LP / EXP, WARP TO, ADD ITEMS, CHANGE HP / MP, REMATCH, ONE HIT K.O,
 STATUS EFFECT / AILMENT, GET ALL, FILL LICENSES and RESET JOB (both job
 boards), CHEST CONTENTS TRACK with its panel, and MUSIC PLAYER. The PS2's
-Unused Map and the Air Cutter Remora rematch are unavailable on Steam. The
+Unused Map and the Air Cutter Remora rematch are unavailable on PC. The
 kit writes a log to `x64\SkyPiratesKit\SkyPiratesKit.log`.
 Other versions of the program are reported as not supported; on them the
 kit, if copied by hand, only writes its log and stays off.
@@ -158,10 +178,10 @@ kit, if copied by hand, only writes its log and stays off.
 If a game-test build of the kit is installed, uninstall it first (this
 patcher's Uninstall removes it too).
 
-1. **Folder.** Find looks in Steam's libraries (Steam's folder from the
-   registry, `steamapps/libraryfolders.vdf`, `appmanifest_595520.acf`); or
-   choose the game folder, or its `x64` folder. The program is
-   `x64\FFXII_TZA.exe`.
+1. **Find Steam** searches Steam's libraries using its registry entry,
+   `steamapps/libraryfolders.vdf` and `appmanifest_595520.acf`. **Find GOG**
+   checks the registered game path for GOG product `1103209100`, then
+   `C:\GOG Games` and the default GOG Galaxy games directory.
 2. **Build.** The SHA-256 of `FFXII_TZA.exe` must be one a PC bundle
    (`bundles/*.spkw`, format in `tools/make_pc_bundle.py`) was tested on.
 3. **Install** adds `x64\dinput8.dll` (the kit's loader) and
@@ -176,7 +196,7 @@ patcher's Uninstall removes it too).
    recorded file changed since is kept and named. While the game runs,
    nothing is removed ("close the game and try again").
 
-A Steam bundle (`bundles/tza-steam-v<N>.spkw`) holds the kit's own two DLLs
+The shared PC bundle (`bundles/tza-steam-v<N>.spkw`) holds the kit's own two DLLs
 and the build hashes, no game bytes. `make_pc_bundle.py` reads the builds from the kit's edition header, so
 the patcher offers the kit for exactly the builds the kit accepts.
 

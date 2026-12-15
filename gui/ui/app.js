@@ -14,7 +14,7 @@ function setMessage(text, kind) {
 }
 
 function refresh() {
-  steamRefresh();
+  pcRefresh();
   $("install").disabled = busy || !input || !output;
   $("choose-input").disabled = busy;
   $("choose-output").disabled = busy || !output;
@@ -113,123 +113,137 @@ async function listEditions() {
       li.textContent = `${displayDiscName(e.name)} — Sky Pirates Kit` + (e.panel_1_5x ? ", 1.5× chest panel" : "");
       $("editions").appendChild(li);
     }
-    const pc = await invoke("steam_edition");
+    const pc = await invoke("pc_edition");
     const li = document.createElement("li");
     li.textContent = pc
       ? `${pc.name} — Sky Pirates Kit`
-      : "FINAL FANTASY XII THE ZODIAC AGE (Steam) — no supported game version yet";
+      : "FINAL FANTASY XII THE ZODIAC AGE (Steam & GOG) — no supported game version yet";
     $("editions").appendChild(li);
   } catch (e) {
     setMessage(String(e), "bad");
   }
 }
 
-// ---- Steam: The Zodiac Age -----------------------------------------------
-let steamFolder = null;
-let steamState = null;
+// ---- The Zodiac Age (Steam and GOG) ----------------------------------------
+let pcState = null;
 
-function steamMessage(text, kind) {
-  const m = $("steam-message");
+function pcMessage(text, kind) {
+  const m = $("pc-message");
   m.textContent = text;
   m.className = "message" + (kind ? " " + kind : "");
 }
 
-function steamRefresh() {
-  const s = steamState;
-  $("steam-install").disabled = busy || !s || s.state !== "supported" || s.installed !== 0;
-  $("steam-uninstall").disabled = busy || !s || s.installed === 0;
-  $("steam-find").disabled = busy;
-  $("steam-choose").disabled = busy;
+function pcRefresh() {
+  $("pc-install").disabled = busy || !pcState || pcState.state !== "supported" || pcState.installed !== 0;
+  $("pc-uninstall").disabled = busy || !pcState || pcState.installed === 0;
+  $("find-steam").disabled = busy;
+  $("find-gog").disabled = busy;
+  $("pc-choose").disabled = busy;
 }
 
-async function steamIdentify(folder) {
-  steamFolder = folder;
-  steamState = null;
-  showPath("steam-path", folder);
-  $("steam-status").hidden = true;
-  steamRefresh();
-  try {
-    const s = await invoke("steam_identify", { path: folder });
-    steamState = s;
-    const badge = $("steam-badge");
-    let text;
-    if (s.installed !== 0) {
-      badge.className = "badge patched";
-      badge.textContent = "Kit installed";
-      text = "Sky Pirates Kit is installed in this game folder.";
-    } else if (s.state === "supported") {
-      badge.className = "badge supported";
-      badge.textContent = "Supported";
-      text = `${s.name} — installs Sky Pirates Kit`;
-    } else {
-      badge.className = "badge unknown";
-      badge.textContent = "Not supported yet";
-      text = "The kit has not been tested on this version of the game " +
-        `(FFXII_TZA.exe SHA-256 ${s.program_sha.slice(0, 16)}…).`;
-    }
-    $("steam-text").textContent = text;
-    $("steam-status").hidden = false;
-    steamMessage("");
-  } catch (e) {
-    steamMessage(String(e), "bad");
+function clearPcSelection() {
+  pcState = null;
+  $("pc-status").hidden = true;
+  showPath("pc-path", "No folder chosen");
+  pcRefresh();
+}
+
+async function pcIdentify(folder) {
+  clearPcSelection();
+  showPath("pc-path", folder);
+  const s = await invoke("pc_identify", { path: folder });
+  pcState = s;
+  const badge = $("pc-badge");
+  let text;
+  if (s.installed !== 0) {
+    badge.className = "badge patched";
+    badge.textContent = "Kit installed";
+    text = s.name || "Sky Pirates Kit is installed in this game folder.";
+  } else if (s.state === "supported") {
+    badge.className = "badge supported";
+    badge.textContent = "Supported";
+    text = s.name;
+  } else {
+    badge.className = "badge unknown";
+    badge.textContent = "Not supported yet";
+    text = "The kit has not been tested on this version of the game " +
+      `(FFXII_TZA.exe SHA-256 ${s.program_sha.slice(0, 16)}…).`;
   }
-  steamRefresh();
+  $("pc-text").textContent = text;
+  $("pc-status").hidden = false;
+  pcMessage("");
 }
 
-async function steamFind() {
-  steamMessage("Looking in Steam's libraries…");
-  try {
-    const found = await invoke("steam_find");
-    if (!found.length) {
-      steamMessage("Steam has no FINAL FANTASY XII THE ZODIAC AGE folder on this PC. Use Choose folder…", "bad");
-      return;
-    }
-    await steamIdentify(found[0]);
-  } catch (e) {
-    steamMessage(String(e), "bad");
-  }
-}
-
-async function steamChoose() {
-  const picked = await dialog.open({ multiple: false, directory: true });
-  if (picked) await steamIdentify(picked);
-}
-
-async function steamRun(command, doing) {
+async function pcChoose(store) {
   busy = true;
   refresh();
-  steamMessage(doing);
+  try {
+    if (store) {
+      clearPcSelection();
+      pcMessage(`Looking for The Zodiac Age on ${store}…`);
+      const found = await invoke("pc_find", { store: store.toLowerCase() });
+      if (!found.length) {
+        pcMessage(`Could not find the ${store} installation. Use Choose folder…`, "bad");
+        return;
+      }
+      if (found.length === 1) {
+        await pcIdentify(found[0]);
+        return;
+      }
+      pcMessage(`Found multiple ${store} installations. Choose the game folder to use.`);
+    }
+    const picked = await dialog.open({ multiple: false, directory: true });
+    if (picked) await pcIdentify(picked);
+  } catch (e) {
+    pcMessage(String(e), "bad");
+  } finally {
+    busy = false;
+    refresh();
+  }
+}
+
+async function pcRun(command, doing) {
+  const path = pcState.folder;
+  busy = true;
+  refresh();
+  pcMessage(doing);
   let text, kind;
   try {
-    text = await invoke(command, { path: steamFolder });
+    text = await invoke(command, { path });
     kind = "ok";
   } catch (e) {
     text = String(e);
     kind = "bad";
   }
-  busy = false;
-  await steamIdentify(steamFolder);
-  steamMessage(text, kind);
-  refresh();
+  try {
+    await pcIdentify(path);
+    pcMessage(text, kind);
+  } catch (e) {
+    pcMessage(`${text} ${e}`, "bad");
+  } finally {
+    busy = false;
+    refresh();
+  }
 }
 
-function showTab(steam) {
-  $("panel-ps2").hidden = steam;
-  $("panel-steam").hidden = !steam;
-  $("tab-ps2").classList.toggle("active", !steam);
-  $("tab-steam").classList.toggle("active", steam);
-  $("tab-ps2").setAttribute("aria-selected", String(!steam));
-  $("tab-steam").setAttribute("aria-selected", String(steam));
+function showTab(pc) {
+  $("panel-ps2").hidden = pc;
+  $("panel-pc").hidden = !pc;
+  $("tab-ps2").classList.toggle("active", !pc);
+  $("tab-pc").classList.toggle("active", pc);
+  $("tab-ps2").setAttribute("aria-selected", String(!pc));
+  $("tab-pc").setAttribute("aria-selected", String(pc));
 }
 
 $("choose-input").addEventListener("click", chooseInput);
 $("choose-output").addEventListener("click", chooseOutput);
 $("install").addEventListener("click", install);
 $("tab-ps2").addEventListener("click", () => showTab(false));
-$("tab-steam").addEventListener("click", () => showTab(true));
-$("steam-find").addEventListener("click", steamFind);
-$("steam-choose").addEventListener("click", steamChoose);
-$("steam-install").addEventListener("click", () => steamRun("steam_install", "Installing…"));
-$("steam-uninstall").addEventListener("click", () => steamRun("steam_uninstall", "Uninstalling…"));
+$("tab-pc").addEventListener("click", () => showTab(true));
+$("find-steam").addEventListener("click", () => pcChoose("Steam"));
+$("find-gog").addEventListener("click", () => pcChoose("GOG"));
+$("pc-choose").addEventListener("click", () => pcChoose());
+$("pc-install").addEventListener("click", () => pcRun("pc_install", "Installing…"));
+$("pc-uninstall").addEventListener("click", () => pcRun("pc_uninstall", "Uninstalling…"));
 listEditions();
 refresh();

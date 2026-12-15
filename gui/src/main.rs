@@ -130,7 +130,7 @@ async fn install(
 }
 
 #[derive(Serialize)]
-struct SteamView {
+struct PcView {
     /// The x64 folder.
     folder: String,
     program_sha: String,
@@ -141,25 +141,34 @@ struct SteamView {
     installed: u16,
 }
 
-/// The newest PC bundle, for the list of supported games: None when the kit
-/// knows no build of the Steam game yet.
+/// The newest PC bundle, for the list of supported games.
 #[tauri::command]
-fn steam_edition() -> Result<Option<Edition>, String> {
+fn pc_edition() -> Result<Option<Edition>, String> {
     Ok(steam::pc_bundles()
         .map_err(|e| e.to_string())?
         .into_iter()
         .next()
         .map(|b| Edition {
-            name: b.name,
+            name: b.display_name(None),
             panel_1_5x: false,
         }))
 }
 
-/// Game folders Steam on this PC knows.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Store {
+    Steam,
+    Gog,
+}
+
 #[tauri::command]
-async fn steam_find() -> Result<Vec<String>, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        steam::find_games()
+async fn pc_find(store: Store) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let games = match store {
+            Store::Steam => steam::find_games(),
+            Store::Gog => steam::find_gog_games(),
+        };
+        games
             .into_iter()
             .map(|p| p.to_string_lossy().to_string())
             .collect()
@@ -169,14 +178,14 @@ async fn steam_find() -> Result<Vec<String>, String> {
 }
 
 #[tauri::command]
-async fn steam_identify(path: String) -> Result<SteamView, String> {
+async fn pc_identify(path: String) -> Result<PcView, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let game = steam::inspect(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
         let (state, name) = match &game.state {
-            GameState::Supported(b, _) => ("supported", b.name.clone()),
+            GameState::Supported(b, _) => ("supported", b.display_name(Some(&game.folder))),
             GameState::Unknown => ("unknown", String::new()),
         };
-        Ok(SteamView {
+        Ok(PcView {
             folder: game.folder.to_string_lossy().to_string(),
             program_sha: hex(&game.program_sha),
             state,
@@ -189,7 +198,7 @@ async fn steam_identify(path: String) -> Result<SteamView, String> {
 }
 
 #[tauri::command]
-async fn steam_install(path: String) -> Result<String, String> {
+async fn pc_install(path: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         steam::install(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
         Ok("Done: Sky Pirates Kit was installed successfully.".to_string())
@@ -199,7 +208,7 @@ async fn steam_install(path: String) -> Result<String, String> {
 }
 
 #[tauri::command]
-async fn steam_uninstall(path: String) -> Result<String, String> {
+async fn pc_uninstall(path: String) -> Result<String, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let r = steam::uninstall(&PathBuf::from(&path)).map_err(|e| e.to_string())?;
         let mut m = format!(
@@ -229,11 +238,11 @@ fn main() {
             editions,
             identify,
             install,
-            steam_edition,
-            steam_find,
-            steam_identify,
-            steam_install,
-            steam_uninstall
+            pc_edition,
+            pc_find,
+            pc_identify,
+            pc_install,
+            pc_uninstall
         ])
         .run(tauri::generate_context!())
         .expect("error while running the Sky Pirates Kit patcher");

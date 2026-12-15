@@ -3,20 +3,20 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sky Pirates Kit Patcher v0.12</title>
+  <title>Sky Pirates Kit Patcher v0.14</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <main>
     <header>
-      <h1>Sky Pirates Kit Patcher v0.12</h1>
-      <p class="sub">Installs the practice menu into a copy of your own Final Fantasy XII PS2 disc image,
-        or into the Steam version of The Zodiac Age.</p>
+      <h1>Sky Pirates Kit Patcher v0.14</h1>
+      <p class="sub">Install the practice menu in a copy of your Final Fantasy XII PS2 disc image
+        or in The Zodiac Age on Steam or GOG.</p>
     </header>
 
     <nav class="tabs" role="tablist">
       <button role="tab" id="tab-ps2" class="tab active" aria-selected="true">PS2 disc image</button>
-      <button role="tab" id="tab-steam" class="tab" aria-selected="false">Steam: The Zodiac Age</button>
+      <button role="tab" id="tab-pc" class="tab" aria-selected="false">The Zodiac Age (Steam &amp; GOG)</button>
     </nav>
 
     <div id="panel-ps2">
@@ -48,28 +48,29 @@
       </section>
     </div>
 
-    <div id="panel-steam" hidden>
-      <p class="note">Only the kit's own files are added to the game folder (x64\dinput8.dll and
-        x64\SkyPiratesKit), and Uninstall removes exactly those. Game files are never changed.</p>
+    <div id="panel-pc" hidden>
+      <p class="note">Close the game before installing or uninstalling. The kit adds
+        x64\dinput8.dll and x64\SkyPiratesKit to your selected game folder.</p>
       <section class="card">
         <h2><span class="step">1</span> Your game folder</h2>
         <div class="row">
-          <div class="path" id="steam-path">No folder chosen</div>
-          <button id="steam-find">Find</button>
-          <button id="steam-choose">Choose folder…</button>
+          <button id="find-steam">Find Steam</button>
+          <button id="find-gog">Find GOG</button>
+          <button id="pc-choose">Choose folder…</button>
         </div>
-        <div class="status" id="steam-status" hidden>
-          <span class="badge" id="steam-badge"></span>
-          <span id="steam-text"></span>
+        <div class="path" id="pc-path">No folder chosen</div>
+        <div class="status" id="pc-status" hidden>
+          <span class="badge" id="pc-badge"></span>
+          <span id="pc-text"></span>
         </div>
       </section>
 
       <section class="card">
         <div class="row">
-          <button class="primary" id="steam-install" disabled>Install Sky Pirates Kit</button>
-          <button class="primary quiet" id="steam-uninstall" disabled>Uninstall</button>
+          <button class="primary" id="pc-install" disabled>Install Sky Pirates Kit</button>
+          <button class="primary quiet" id="pc-uninstall" disabled>Uninstall</button>
         </div>
-        <p class="message" id="steam-message"></p>
+        <p class="message" id="pc-message" role="status"></p>
       </section>
     </div>
 
@@ -79,7 +80,7 @@
         <ul id="editions"></ul>
       </details>
       <p>The menu opens in game with L1 + L2 + R1 + D-pad Right
-        (Steam: LB + LT + RB + D-pad Right, or F8).</p>
+        (PC: LB + LT + RB + D-pad Right, or F8).</p>
     </footer>
   </main>
   <script src="app.js"></script>
